@@ -1,0 +1,49 @@
+import { db } from "@/db";
+import { posts } from "@/db/schema";
+import { eq, and } from "drizzle-orm";
+import { NextRequest, NextResponse } from "next/server";
+import { authenticateApiKey, hasScope } from "@/lib/api-auth";
+import { triggerWebhooks } from "@/lib/webhooks";
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await authenticateApiKey(req);
+  if (!auth) return NextResponse.json({ error: "Invalid API key" }, { status: 401 });
+  if (!hasScope(auth.scopes, "posts:read")) return NextResponse.json({ error: "Missing scope" }, { status: 403 });
+
+  const { id } = await params;
+  const [post] = await db.select().from(posts).where(and(eq(posts.id, parseInt(id)), eq(posts.userId, auth.userId))).limit(1);
+  if (!post) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  return NextResponse.json({ data: { ...post, scheduledAt: post.scheduledAt?.toISOString() ?? null, publishedAt: post.publishedAt?.toISOString() ?? null, createdAt: post.createdAt.toISOString(), updatedAt: post.updatedAt.toISOString() } });
+}
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await authenticateApiKey(req);
+  if (!auth) return NextResponse.json({ error: "Invalid API key" }, { status: 401 });
+  if (!hasScope(auth.scopes, "posts:write")) return NextResponse.json({ error: "Missing scope" }, { status: 403 });
+
+  const { id } = await params;
+  const body = await req.json();
+  const updateData: Record<string, unknown> = { updatedAt: new Date() };
+  if (body.content !== undefined) updateData.content = body.content;
+  if (body.status !== undefined) updateData.status = body.status;
+  if (body.platforms !== undefined) updateData.platforms = body.platforms;
+  if (body.scheduledAt !== undefined) updateData.scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : null;
+
+  const [updated] = await db.update(posts).set(updateData).where(and(eq(posts.id, parseInt(id)), eq(posts.userId, auth.userId))).returning();
+  if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  await triggerWebhooks("post.updated", { id: updated.id, status: updated.status }, auth.userId);
+  return NextResponse.json({ data: updated });
+}
+
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await authenticateApiKey(req);
+  if (!auth) return NextResponse.json({ error: "Invalid API key" }, { status: 401 });
+  if (!hasScope(auth.scopes, "posts:write")) return NextResponse.json({ error: "Missing scope" }, { status: 403 });
+
+  const { id } = await params;
+  await db.delete(posts).where(and(eq(posts.id, parseInt(id)), eq(posts.userId, auth.userId)));
+  await triggerWebhooks("post.deleted", { id: parseInt(id) }, auth.userId);
+  return NextResponse.json({ success: true });
+}

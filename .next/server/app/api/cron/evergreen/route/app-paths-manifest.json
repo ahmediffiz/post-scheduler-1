@@ -1,0 +1,3 @@
+{
+  "/api/cron/evergreen/route": "app/api/cron/evergreen/route.js"
+}

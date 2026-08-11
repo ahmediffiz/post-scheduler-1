@@ -1,0 +1,3 @@
+module.exports=[13734,a=>a.a(async(b,c)=>{try{var d=a.i(54799),e=a.i(94758),f=a.i(37137),g=a.i(93321),h=b([e]);async function i(a){if(!a?.startsWith("Bearer sk_live_"))return null;let b=a.replace("Bearer ",""),c=d.default.createHash("sha256").update(b).digest("hex"),[h]=await e.db.select().from(f.apiKeys).where((0,g.and)((0,g.eq)(f.apiKeys.keyHash,c),(0,g.eq)(f.apiKeys.revoked,!1))).limit(1);return!h||h.expiresAt&&new Date>h.expiresAt?null:(await e.db.update(f.apiKeys).set({lastUsedAt:new Date}).where((0,g.eq)(f.apiKeys.id,h.id)),{userId:h.userId,scopes:h.scopes})}[e]=h.then?(await h)():h,a.s(["authenticateApiKeyFromHeader",0,i]),c()}catch(a){c(a)}},!1)];
+
+//# sourceMappingURL=src_lib_api-auth_ts_0y_x9uf._.js.map

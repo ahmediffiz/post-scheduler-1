@@ -1,0 +1,3 @@
+{
+  "/api/auth/social/[provider]/callback/route": "app/api/auth/social/[provider]/callback/route.js"
+}

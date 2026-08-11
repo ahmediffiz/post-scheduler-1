@@ -1,0 +1,3 @@
+{
+  "/api/integrations/[platform]/callback/route": "app/api/integrations/[platform]/callback/route.js"
+}

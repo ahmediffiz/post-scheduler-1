@@ -1,0 +1,788 @@
+"use client";
+
+import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
+import {
+  Send,
+  Clock,
+  Save,
+  Sparkles,
+  Image as ImageIcon,
+  Hash,
+  AtSign,
+  Smile,
+  X,
+  Check,
+  Upload,
+  Loader2,
+  Zap,
+  Trash2,
+} from "lucide-react";
+import PlatformIcon, { getPlatformConfig } from "./PlatformIcon";
+import { PLATFORM_LIMITS, getStrictestCharLimit } from "@/lib/platforms";
+import { SOCIAL_ICON_MAP } from "@/components/icons/SocialIcons";
+
+const allPlatforms = [
+  "twitter",
+  "instagram",
+  "linkedin",
+  "facebook",
+  "tiktok",
+  "pinterest",
+  "reddit",
+  "youtube",
+];
+
+interface HashtagGroup {
+  id: number;
+  name: string;
+  hashtags: string[];
+}
+
+interface UploadedMedia {
+  id: number;
+  url: string;
+  fileName: string;
+  mimeType: string;
+}
+
+export default function ComposeClient() {
+  const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [content, setContent] = useState("");
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([
+    "twitter",
+    "linkedin",
+  ]);
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [showSuccess, setShowSuccess] = useState("");
+  const [media, setMedia] = useState<UploadedMedia[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [publishResults, setPublishResults] = useState<Record<string, { success: boolean; error?: string }> | null>(null);
+  const [hashtagGroups, setHashtagGroups] = useState<HashtagGroup[]>([]);
+  const [showHashtags, setShowHashtags] = useState(false);
+  const [newGroupName, setNewGroupName] = useState("");
+  const [newGroupTags, setNewGroupTags] = useState("");
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiResult, setAiResult] = useState("");
+
+  // Fetch hashtag groups on mount
+  useEffect(() => {
+    fetch("/api/hashtags").then(r => r.json()).then(setHashtagGroups).catch(() => {});
+  }, []);
+
+  const handleAiGenerate = async () => {
+    if (!aiPrompt.trim() || aiLoading) return;
+    setAiLoading(true);
+    try {
+      const res = await fetch("/api/ai/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: aiPrompt, platform: selectedPlatforms[0] || "twitter" }),
+      });
+      const data = await res.json();
+      if (data.content) setAiResult(data.content);
+      else if (data.error) setAiResult(`⚠️ ${data.error}`);
+    } catch { setAiResult("⚠️ Failed to generate content"); }
+    finally { setAiLoading(false); }
+  };
+
+  const handleAiEnhance = async (action: string) => {
+    if (!content.trim() || aiLoading) return;
+    setAiLoading(true);
+    try {
+      const res = await fetch("/api/ai/enhance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content, action }),
+      });
+      const data = await res.json();
+      if (data.content) setAiResult(data.content);
+      else if (data.error) setAiResult(`⚠️ ${data.error}`);
+    } catch { setAiResult("⚠️ Failed to enhance content"); }
+    finally { setAiLoading(false); }
+  };
+
+  const handleAiHashtags = async () => {
+    if (!content.trim() || aiLoading) return;
+    setAiLoading(true);
+    try {
+      const res = await fetch("/api/ai/hashtags", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+      });
+      const data = await res.json();
+      if (data.hashtags?.length) {
+        const tags = data.hashtags.map((t: string) => `#${t}`).join(" ");
+        setContent((prev) => prev + (prev ? "\n\n" : "") + tags);
+      } else if (data.error) setAiResult(`⚠️ ${data.error}`);
+    } catch { setAiResult("⚠️ Failed to suggest hashtags"); }
+    finally { setAiLoading(false); }
+  };
+
+  const handleAiVariants = async () => {
+    if (!content.trim() || aiLoading) return;
+    setAiLoading(true);
+    try {
+      const res = await fetch("/api/ai/variants", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content, platforms: selectedPlatforms }),
+      });
+      const data = await res.json();
+      if (data.variants) {
+        const formatted = Object.entries(data.variants)
+          .map(([p, text]) => `📱 ${(p as string).toUpperCase()}:\n${text}`)
+          .join("\n\n");
+        setAiResult(formatted);
+      } else if (data.error) setAiResult(`⚠️ ${data.error}`);
+    } catch { setAiResult("⚠️ Failed to generate variants"); }
+    finally { setAiLoading(false); }
+  };
+
+  const handleAiBestTimes = async () => {
+    if (aiLoading) return;
+    setAiLoading(true);
+    try {
+      const res = await fetch("/api/ai/best-times", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ platform: selectedPlatforms[0] || "twitter" }),
+      });
+      const data = await res.json();
+      if (data.times?.length) {
+        const formatted = data.times
+          .map((t: { day: string; time: string; reason: string }) => `📅 ${t.day} ${t.time} — ${t.reason}`)
+          .join("\n");
+        setAiResult(`Best posting times:\n\n${formatted}`);
+      } else if (data.error) setAiResult(`⚠️ ${data.error}`);
+    } catch { setAiResult("⚠️ Failed to fetch best times"); }
+    finally { setAiLoading(false); }
+  };
+
+  const togglePlatform = (p: string) => {
+    setSelectedPlatforms((prev) =>
+      prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]
+    );
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setUploading(true);
+    try {
+      for (const file of Array.from(files)) {
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const res = await fetch("/api/media/upload", {
+          method: "POST",
+          body: formData,
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          setMedia((prev) => [...prev, data]);
+        }
+      }
+    } catch (err) {
+      console.error("Upload failed:", err);
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const removeMedia = (id: number) => {
+    setMedia((prev) => prev.filter((m) => m.id !== id));
+  };
+
+  const handleSave = async (status: "draft" | "scheduled") => {
+    if (!content.trim()) return;
+    setSaving(true);
+    try {
+      await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content,
+          status,
+          scheduledAt: status === "scheduled" && scheduledAt ? scheduledAt : null,
+          platforms: selectedPlatforms,
+          mediaUrls: media.map((m) => m.url),
+        }),
+      });
+      setShowSuccess(status === "draft" ? "Saved as draft!" : "Post scheduled!");
+      setTimeout(() => {
+        setShowSuccess("");
+        router.push("/dashboard");
+        router.refresh();
+      }, 1500);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePublishNow = async () => {
+    if (!content.trim()) return;
+    setPublishing(true);
+    setPublishResults(null);
+    try {
+      // First create the post
+      const createRes = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content,
+          status: "draft",
+          platforms: selectedPlatforms,
+          mediaUrls: media.map((m) => m.url),
+        }),
+      });
+      const post = await createRes.json();
+
+      // Then publish it
+      const pubRes = await fetch(`/api/posts/${post.id}/publish`, {
+        method: "POST",
+      });
+      const pubData = await pubRes.json();
+      setPublishResults(pubData.results);
+
+      if (pubData.published) {
+        setShowSuccess("Published successfully!");
+        setTimeout(() => {
+          setShowSuccess("");
+          router.push("/dashboard");
+          router.refresh();
+        }, 2000);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const charCount = content.length;
+  const strictLimit = getStrictestCharLimit(selectedPlatforms);
+
+  return (
+    <div>
+      {/* Success toast */}
+      {showSuccess && (
+        <div className="fixed top-20 right-6 z-50 flex items-center gap-2 rounded-xl border border-accent-500/30 bg-accent-500/10 px-4 py-3 text-sm font-medium text-accent-400 shadow-lg backdrop-blur-xl">
+          <Check className="h-4 w-4" />
+          {showSuccess}
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-white">Compose Post</h1>
+          <p className="mt-1 text-sm text-slate-400">
+            Create and schedule your social media content.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Main editor */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Content editor */}
+          <div className="glow-card p-6">
+            <label className="mb-3 block text-sm font-medium text-slate-300">
+              Content
+            </label>
+            <textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="What's on your mind? Write your post here..."
+              rows={8}
+              className="w-full resize-none rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-primary-500/40 focus:ring-1 focus:ring-primary-500/20"
+            />
+
+            {/* Media preview */}
+            {media.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {media.map((m) => (
+                  <div key={m.id} className="group relative">
+                    {m.mimeType.startsWith("image/") ? (
+                      <img
+                        src={m.url}
+                        alt={m.fileName}
+                        className="h-20 w-20 rounded-lg border border-white/[0.08] object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-xs text-slate-400">
+                        🎬 Video
+                      </div>
+                    )}
+                    <button
+                      onClick={() => removeMedia(m.id)}
+                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Toolbar */}
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-white/[0.04] hover:text-slate-300 disabled:opacity-50"
+                title="Upload media"
+              >
+                {uploading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ImageIcon className="h-4 w-4" />
+                )}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*,video/mp4"
+                multiple
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+              <button className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-white/[0.04] hover:text-slate-300">
+                <Hash className="h-4 w-4" />
+              </button>
+              <button className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-white/[0.04] hover:text-slate-300">
+                <AtSign className="h-4 w-4" />
+              </button>
+              <button className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-white/[0.04] hover:text-slate-300">
+                <Smile className="h-4 w-4" />
+              </button>
+
+              <div className="ml-auto flex items-center gap-3">
+                {selectedPlatforms.map((p) => {
+                  const limit = PLATFORM_LIMITS[p]?.maxChars || 5000;
+                  const over = charCount > limit;
+                  const iconEntry = SOCIAL_ICON_MAP[p];
+                  return (
+                    <span
+                      key={p}
+                      className={`flex items-center gap-1 text-[10px] font-medium ${over ? "text-red-400" : "text-slate-600"}`}
+                      title={`${PLATFORM_LIMITS[p]?.label || p}: ${charCount}/${limit}`}
+                    >
+                      {iconEntry && <iconEntry.icon className="h-3 w-3" style={{ color: over ? undefined : iconEntry.color }} />}
+                      {charCount}/{limit}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* AI assistant */}
+          <div className="glow-card p-6">
+            <div className="flex items-center gap-2 mb-4">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500/20 to-purple-500/20">
+                <Sparkles className="h-4 w-4 text-primary-400" />
+              </div>
+              <h3 className="text-sm font-semibold text-white">AI Assistant</h3>
+              <span className="rounded-full bg-primary-500/15 px-2 py-0.5 text-[10px] font-medium text-primary-400">
+                GPT-4o
+              </span>
+              {aiLoading && <Loader2 className="h-3 w-3 animate-spin text-primary-400" />}
+            </div>
+
+            {/* AI Generate from prompt */}
+            <div className="mb-3 flex gap-2">
+              <input
+                type="text"
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                placeholder="Describe what to write about..."
+                className="flex-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs text-white outline-none placeholder:text-slate-600 focus:border-primary-500/40"
+                onKeyDown={(e) => e.key === "Enter" && handleAiGenerate()}
+              />
+              <button
+                onClick={handleAiGenerate}
+                disabled={aiLoading || !aiPrompt.trim()}
+                className="rounded-lg bg-primary-600 px-3 py-2 text-xs font-medium text-white hover:bg-primary-500 disabled:opacity-40"
+              >
+                Generate
+              </button>
+            </div>
+
+            {/* Quick AI actions */}
+            <div className="grid gap-2 sm:grid-cols-2">
+              {([
+                { label: "Add a catchy hook", action: "hook" as const },
+                { label: "Make more engaging", action: "engaging" as const },
+                { label: "Add call-to-action", action: "cta" as const },
+                { label: "Make more concise", action: "shorten" as const },
+                { label: "Professional tone", action: "professional" as const },
+                { label: "Casual tone", action: "casual" as const },
+              ]).map((item) => (
+                <button
+                  key={item.action}
+                  onClick={() => handleAiEnhance(item.action)}
+                  disabled={aiLoading || !content.trim()}
+                  className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-left text-xs text-slate-400 transition-all hover:border-primary-500/20 hover:bg-primary-500/5 hover:text-slate-300 disabled:opacity-40"
+                >
+                  ✨ {item.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Advanced AI actions */}
+            <div className="mt-3 flex flex-wrap gap-2 border-t border-white/[0.06] pt-3">
+              <button
+                onClick={handleAiHashtags}
+                disabled={aiLoading || !content.trim()}
+                className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-1.5 text-[11px] text-slate-500 hover:border-primary-500/20 hover:text-slate-300 disabled:opacity-40"
+              >
+                #️⃣ Suggest Hashtags
+              </button>
+              <button
+                onClick={handleAiVariants}
+                disabled={aiLoading || !content.trim() || selectedPlatforms.length < 2}
+                className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-1.5 text-[11px] text-slate-500 hover:border-primary-500/20 hover:text-slate-300 disabled:opacity-40"
+              >
+                🔄 Platform Variants
+              </button>
+              <button
+                onClick={handleAiBestTimes}
+                disabled={aiLoading}
+                className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-1.5 text-[11px] text-slate-500 hover:border-primary-500/20 hover:text-slate-300 disabled:opacity-40"
+              >
+                🕐 Best Post Times
+              </button>
+            </div>
+
+            {/* AI Results display */}
+            {aiResult && (
+              <div className="mt-3 rounded-lg border border-primary-500/20 bg-primary-500/5 p-3">
+                <p className="whitespace-pre-wrap text-xs text-slate-300">{aiResult}</p>
+                <button
+                  onClick={() => { setContent(aiResult); setAiResult(""); }}
+                  className="mt-2 rounded bg-primary-600 px-2 py-1 text-[10px] font-medium text-white hover:bg-primary-500"
+                >
+                  Use this content
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Hashtag Manager */}
+          <div className="glow-card p-6">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Hash className="h-4 w-4 text-primary-400" />
+                <h3 className="text-sm font-semibold text-white">Hashtag Groups</h3>
+              </div>
+              <button
+                onClick={() => setShowHashtags(!showHashtags)}
+                className="text-xs text-primary-400 hover:text-primary-300"
+              >
+                {showHashtags ? "Hide" : "Manage"}
+              </button>
+            </div>
+
+            {/* Quick insert existing groups */}
+            {hashtagGroups.length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-3">
+                {hashtagGroups.map((g) => (
+                  <button
+                    key={g.id}
+                    onClick={() => setContent((prev) => prev + (prev ? "\n" : "") + g.hashtags.map((t) => (t.startsWith("#") ? t : `#${t}`)).join(" "))}
+                    className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-1.5 text-xs text-slate-400 transition-all hover:border-primary-500/20 hover:bg-primary-500/5 hover:text-slate-300"
+                    title={g.hashtags.join(" ")}
+                  >
+                    📎 {g.name} ({g.hashtags.length})
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {hashtagGroups.length === 0 && !showHashtags && (
+              <p className="text-xs text-slate-500">No saved groups. Click Manage to create one.</p>
+            )}
+
+            {/* Create/manage groups */}
+            {showHashtags && (
+              <div className="border-t border-white/[0.06] pt-4 space-y-3">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newGroupName}
+                    onChange={(e) => setNewGroupName(e.target.value)}
+                    placeholder="Group name"
+                    className="flex-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs text-white outline-none placeholder:text-slate-600 focus:border-primary-500/40"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={newGroupTags}
+                  onChange={(e) => setNewGroupTags(e.target.value)}
+                  placeholder="#hashtag1 #hashtag2 #hashtag3"
+                  className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs text-white outline-none placeholder:text-slate-600 focus:border-primary-500/40"
+                />
+                <button
+                  onClick={async () => {
+                    if (!newGroupName.trim() || !newGroupTags.trim()) return;
+                    const tags = newGroupTags.split(/[\s,]+/).filter(Boolean).map((t) => t.replace(/^#/, ""));
+                    const res = await fetch("/api/hashtags", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ name: newGroupName, hashtags: tags }),
+                    });
+                    if (res.ok) {
+                      const group = await res.json();
+                      setHashtagGroups((prev) => [group, ...prev]);
+                      setNewGroupName("");
+                      setNewGroupTags("");
+                    }
+                  }}
+                  className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-500"
+                >
+                  Save Group
+                </button>
+
+                {/* Existing groups with delete */}
+                {hashtagGroups.map((g) => (
+                  <div key={g.id} className="flex items-center gap-2 rounded-lg border border-white/[0.04] bg-white/[0.02] p-2">
+                    <span className="flex-1 text-xs text-slate-300">
+                      <span className="font-medium">{g.name}:</span>{" "}
+                      {g.hashtags.map((t) => `#${t}`).join(" ")}
+                    </span>
+                    <button
+                      onClick={async () => {
+                        await fetch(`/api/hashtags/${g.id}`, { method: "DELETE" });
+                        setHashtagGroups((prev) => prev.filter((x) => x.id !== g.id));
+                      }}
+                      className="text-red-400 hover:text-red-300"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Publish results */}
+          {publishResults && (
+            <div className="glow-card p-6">
+              <h3 className="mb-3 text-sm font-semibold text-white">
+                Publish Results
+              </h3>
+              <div className="space-y-2">
+                {Object.entries(publishResults).map(([platform, result]) => (
+                  <div
+                    key={platform}
+                    className={`flex items-center gap-3 rounded-lg border p-3 ${
+                      result.success
+                        ? "border-accent-500/20 bg-accent-500/5"
+                        : "border-red-500/20 bg-red-500/5"
+                    }`}
+                  >
+                    <PlatformIcon platform={platform} size="sm" />
+                    <span className="flex-1 text-sm capitalize text-slate-300">
+                      {getPlatformConfig(platform).label}
+                    </span>
+                    {result.success ? (
+                      <span className="flex items-center gap-1 text-xs text-accent-400">
+                        <Check className="h-3 w-3" /> Published
+                      </span>
+                    ) : (
+                      <span className="text-xs text-red-400">
+                        {result.error}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Preview */}
+          {content && (
+            <div className="glow-card p-6">
+              <h3 className="mb-4 text-sm font-semibold text-white">Preview</h3>
+              <div className="space-y-4">
+                {selectedPlatforms.map((p) => {
+                  const config = getPlatformConfig(p);
+                  return (
+                    <div
+                      key={p}
+                      className="rounded-xl border border-white/[0.04] bg-white/[0.02] p-4"
+                    >
+                      <div className="flex items-center gap-2 mb-3">
+                        <PlatformIcon platform={p} size="sm" />
+                        <span className="text-xs font-medium capitalize text-slate-400">
+                          {config.label}
+                        </span>
+                        {charCount > (PLATFORM_LIMITS[p]?.maxChars || 5000) && (
+                          <span className="ml-auto text-[10px] text-red-400">
+                            Exceeds {PLATFORM_LIMITS[p]?.maxChars} char limit
+                          </span>
+                        )}
+                      </div>
+                      <p className="whitespace-pre-wrap text-sm text-slate-300">
+                        {content.length > (PLATFORM_LIMITS[p]?.maxChars || 5000)
+                          ? content.slice(0, PLATFORM_LIMITS[p]?.maxChars || 5000) + "..."
+                          : content}
+                      </p>
+                      {media.length > 0 && (
+                        <div className="mt-3 flex gap-2">
+                          {media
+                            .filter((m) => m.mimeType.startsWith("image/"))
+                            .slice(0, 4)
+                            .map((m) => (
+                              <img
+                                key={m.id}
+                                src={m.url}
+                                alt=""
+                                className="h-16 w-16 rounded-lg object-cover border border-white/[0.06]"
+                              />
+                            ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Sidebar */}
+        <div className="space-y-6">
+          {/* Platform selection */}
+          <div className="glow-card p-6">
+            <h3 className="mb-4 text-sm font-semibold text-white">
+              Publish to
+            </h3>
+            <div className="space-y-2">
+              {allPlatforms.map((p) => {
+                const config = getPlatformConfig(p);
+                const selected = selectedPlatforms.includes(p);
+                return (
+                  <button
+                    key={p}
+                    onClick={() => togglePlatform(p)}
+                    className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all ${
+                      selected
+                        ? "border-primary-500/30 bg-primary-500/10"
+                        : "border-white/[0.04] hover:border-white/[0.08] hover:bg-white/[0.02]"
+                    }`}
+                  >
+                    <PlatformIcon platform={p} size="sm" />
+                    <span className="flex-1 text-sm text-slate-300">
+                      {config.label}
+                    </span>
+                    {p === "twitter" && (
+                      <span className="mr-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[9px] font-medium text-blue-400">
+                        API
+                      </span>
+                    )}
+                    <div
+                      className={`flex h-5 w-5 items-center justify-center rounded-md border transition-all ${
+                        selected
+                          ? "border-primary-500 bg-primary-600"
+                          : "border-white/[0.15]"
+                      }`}
+                    >
+                      {selected && <Check className="h-3 w-3 text-white" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Media upload */}
+          <div className="glow-card p-6">
+            <h3 className="mb-4 text-sm font-semibold text-white">Media</h3>
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-white/[0.08] bg-white/[0.02] px-4 py-6 text-sm text-slate-400 transition-all hover:border-primary-500/30 hover:bg-primary-500/5 hover:text-slate-300 disabled:opacity-50"
+            >
+              {uploading ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <Upload className="h-5 w-5" />
+              )}
+              {uploading ? "Uploading..." : "Upload images or video"}
+            </button>
+            <p className="mt-2 text-center text-[11px] text-slate-600">
+              JPG, PNG, GIF, WEBP, MP4 · Max 10MB
+            </p>
+            {media.length > 0 && (
+              <p className="mt-2 text-center text-xs text-slate-400">
+                {media.length} file{media.length > 1 ? "s" : ""} attached
+              </p>
+            )}
+          </div>
+
+          {/* Schedule */}
+          <div className="glow-card p-6">
+            <h3 className="mb-4 text-sm font-semibold text-white">Schedule</h3>
+            <input
+              type="datetime-local"
+              value={scheduledAt}
+              onChange={(e) => setScheduledAt(e.target.value)}
+              className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-sm text-white outline-none focus:border-primary-500/40 [color-scheme:dark]"
+            />
+            <p className="mt-2 text-xs text-slate-500">
+              Leave empty to save as draft or publish immediately.
+            </p>
+          </div>
+
+          {/* Actions */}
+          <div className="space-y-3">
+            <button
+              onClick={() => handleSave("draft")}
+              disabled={saving || publishing || !content.trim()}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/[0.1] bg-white/[0.05] px-4 py-3 text-sm font-semibold text-white transition-all hover:bg-white/[0.08] disabled:opacity-40"
+            >
+              <Save className="h-4 w-4" />
+              Save as Draft
+            </button>
+            {scheduledAt && (
+              <button
+                onClick={() => handleSave("scheduled")}
+                disabled={saving || publishing || !content.trim()}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-sm font-semibold text-blue-400 transition-all hover:bg-blue-500/20 disabled:opacity-40"
+              >
+                <Clock className="h-4 w-4" />
+                Schedule Post
+              </button>
+            )}
+            <button
+              onClick={handlePublishNow}
+              disabled={saving || publishing || !content.trim()}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-primary-600/25 transition-all hover:bg-primary-500 disabled:opacity-40"
+            >
+              {publishing ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-4 w-4" />
+              )}
+              {publishing ? "Publishing..." : "Publish Now"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

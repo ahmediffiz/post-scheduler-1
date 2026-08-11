@@ -1,0 +1,123 @@
+export interface PlanConfig {
+  name: string;
+  slug: string;
+  priceMonthly: number; // in cents
+  priceYearly: number;  // in cents per month
+  channels: number;
+  postsPerMonth: number; // -1 = unlimited
+  aiImages: number;
+  aiVideos: number;
+  teamMembers: number; // -1 = unlimited
+  webhooks: number;
+  apiAccess: boolean;
+  features: string[];
+  // Lemon Squeezy variant IDs (set in env or configure in LS dashboard)
+  lsVariantIdMonthly: string;
+  lsVariantIdYearly: string;
+}
+
+export const PLANS: Record<string, PlanConfig> = {
+  starter: {
+    name: "Starter",
+    slug: "starter",
+    priceMonthly: 1900,
+    priceYearly: 1500,
+    channels: 5,
+    postsPerMonth: 200,
+    aiImages: 10,
+    aiVideos: 0,
+    teamMembers: 1,
+    webhooks: 0,
+    apiAccess: false,
+    lsVariantIdMonthly: process.env.LS_STARTER_MONTHLY_VARIANT_ID || "",
+    lsVariantIdYearly: process.env.LS_STARTER_YEARLY_VARIANT_ID || "",
+    features: [
+      "5 social channels",
+      "200 posts/month",
+      "AI text generation",
+      "10 AI images/month",
+      "Visual calendar",
+      "Basic analytics",
+      "Email support",
+    ],
+  },
+  pro: {
+    name: "Pro",
+    slug: "pro",
+    priceMonthly: 3900,
+    priceYearly: 2900,
+    channels: 15,
+    postsPerMonth: -1,
+    aiImages: 50,
+    aiVideos: 5,
+    teamMembers: -1,
+    webhooks: 10,
+    apiAccess: true,
+    lsVariantIdMonthly: process.env.LS_PRO_MONTHLY_VARIANT_ID || "",
+    lsVariantIdYearly: process.env.LS_PRO_YEARLY_VARIANT_ID || "",
+    features: [
+      "15 social channels",
+      "Unlimited posts",
+      "AI text + images",
+      "50 AI images/month",
+      "5 AI videos/month",
+      "Team collaboration",
+      "Advanced analytics",
+      "API + 10 webhooks",
+      "Priority support",
+    ],
+  },
+  business: {
+    name: "Business",
+    slug: "business",
+    priceMonthly: 7900,
+    priceYearly: 5900,
+    channels: 50,
+    postsPerMonth: -1,
+    aiImages: 200,
+    aiVideos: 30,
+    teamMembers: -1,
+    webhooks: -1,
+    apiAccess: true,
+    lsVariantIdMonthly: process.env.LS_BUSINESS_MONTHLY_VARIANT_ID || "",
+    lsVariantIdYearly: process.env.LS_BUSINESS_YEARLY_VARIANT_ID || "",
+    features: [
+      "50 social channels",
+      "Unlimited posts",
+      "AI text + images + video",
+      "200 AI images/month",
+      "30 AI videos/month",
+      "Unlimited team members",
+      "Custom workspaces",
+      "Full API + webhooks",
+      "Auto actions & recycling",
+      "Dedicated account manager",
+    ],
+  },
+};
+
+export function getPlanConfig(plan: string): PlanConfig {
+  return PLANS[plan] || PLANS.starter;
+}
+
+export function formatPrice(cents: number): string {
+  return `$${(cents / 100).toFixed(0)}`;
+}
+
+/** Find plan by Lemon Squeezy variant ID */
+export function getPlanByVariantId(variantId: string): PlanConfig | undefined {
+  return Object.values(PLANS).find(
+    (p) => p.lsVariantIdMonthly === variantId || p.lsVariantIdYearly === variantId
+  );
+}
+
+export function checkLimit(
+  plan: string,
+  metric: "channels" | "postsPerMonth" | "aiImages" | "aiVideos" | "teamMembers" | "webhooks",
+  currentUsage: number
+): { allowed: boolean; limit: number; remaining: number } {
+  const config = getPlanConfig(plan);
+  const limit = config[metric];
+  if (limit === -1) return { allowed: true, limit: -1, remaining: -1 };
+  return { allowed: currentUsage < limit, limit, remaining: Math.max(0, limit - currentUsage) };
+}
