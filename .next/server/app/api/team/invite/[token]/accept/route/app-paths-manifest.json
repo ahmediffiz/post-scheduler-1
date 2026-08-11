@@ -1,3 +1,0 @@
-{
-  "/api/team/invite/[token]/accept/route": "app/api/team/invite/[token]/accept/route.js"
-}

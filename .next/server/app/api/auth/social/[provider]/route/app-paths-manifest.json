@@ -1,3 +1,0 @@
-{
-  "/api/auth/social/[provider]/route": "app/api/auth/social/[provider]/route.js"
-}
