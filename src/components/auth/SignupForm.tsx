@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CalendarDays, ArrowRight, Check, Sparkles } from "lucide-react";
@@ -24,10 +23,6 @@ const features = [
 export default function SignupForm() {
   const searchParams = useSearchParams();
   const error = searchParams.get("error");
-
-  useEffect(() => {
-    fetch("/api/seed", { method: "POST" }).catch(() => {});
-  }, []);
 
   return (
     <div className="flex min-h-screen">

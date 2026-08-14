@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CalendarDays, ArrowRight } from "lucide-react";
@@ -16,11 +15,6 @@ export default function LoginForm() {
   const searchParams = useSearchParams();
   const error = searchParams.get("error");
   const redirect = searchParams.get("redirect") || "/dashboard";
-
-  // Auto-seed demo data on mount
-  useEffect(() => {
-    fetch("/api/seed", { method: "POST" }).catch(() => {});
-  }, []);
 
   return (
     <div className="flex min-h-screen">
@@ -96,16 +90,6 @@ export default function LoginForm() {
               Sign up for free
             </Link>
           </p>
-
-          {/* Demo credentials */}
-          <div className="mt-6 rounded-xl border border-primary-500/20 bg-primary-500/5 px-4 py-3">
-            <p className="text-xs font-medium text-primary-400">🎯 Demo Account</p>
-            <p className="mt-1 text-xs text-slate-400">
-              Email: <span className="font-mono text-slate-300">demo@scheduliz.com</span>
-              {" · "}
-              Password: <span className="font-mono text-slate-300">demo123</span>
-            </p>
-          </div>
 
           {/* Error message from server redirect */}
           {error && (

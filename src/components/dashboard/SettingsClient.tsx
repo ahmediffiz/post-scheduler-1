@@ -10,6 +10,7 @@ import {
   Globe,
   Save,
   Check,
+  Loader2,
 } from "lucide-react";
 
 const tabs = [
@@ -20,13 +21,55 @@ const tabs = [
   { key: "preferences", label: "Preferences", icon: Palette },
 ];
 
-export default function SettingsClient() {
+type ProfileUser = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  company: string | null;
+};
+
+export default function SettingsClient({ user }: { user: ProfileUser }) {
   const [activeTab, setActiveTab] = useState("profile");
   const [saved, setSaved] = useState(false);
+
+  const [firstName, setFirstName] = useState(user.firstName);
+  const [lastName, setLastName] = useState(user.lastName);
+  const [email, setEmail] = useState(user.email);
+  const [company, setCompany] = useState(user.company ?? "");
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  const initials =
+    `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase() || "?";
 
   const handleSave = () => {
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
+  };
+
+  const handleSaveProfile = async () => {
+    setProfileError(null);
+    setProfileSaving(true);
+    try {
+      const res = await fetch("/api/user/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ firstName, lastName, email, company }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to save profile");
+      }
+      setFirstName(data.user.firstName);
+      setLastName(data.user.lastName);
+      setEmail(data.user.email);
+      setCompany(data.user.company ?? "");
+      handleSave();
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "Failed to save profile");
+    } finally {
+      setProfileSaving(false);
+    }
   };
 
   return (
@@ -78,7 +121,7 @@ export default function SettingsClient() {
               <div className="space-y-5">
                 <div className="flex items-center gap-4 pb-6 border-b border-white/[0.06]">
                   <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-purple-500 text-xl font-bold text-white">
-                    JD
+                    {initials}
                   </div>
                   <div>
                     <button className="rounded-lg border border-white/[0.1] bg-white/[0.05] px-3 py-1.5 text-sm text-white hover:bg-white/[0.08]">
@@ -90,6 +133,12 @@ export default function SettingsClient() {
                   </div>
                 </div>
 
+                {profileError && (
+                  <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+                    {profileError}
+                  </div>
+                )}
+
                 <div className="grid gap-5 sm:grid-cols-2">
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-slate-300">
@@ -97,7 +146,8 @@ export default function SettingsClient() {
                     </label>
                     <input
                       type="text"
-                      defaultValue="John"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
                       className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-sm text-white outline-none focus:border-primary-500/40"
                     />
                   </div>
@@ -107,7 +157,8 @@ export default function SettingsClient() {
                     </label>
                     <input
                       type="text"
-                      defaultValue="Doe"
+                      value={lastName}
+                      onChange={(e) => setLastName(e.target.value)}
                       className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-sm text-white outline-none focus:border-primary-500/40"
                     />
                   </div>
@@ -119,7 +170,8 @@ export default function SettingsClient() {
                   </label>
                   <input
                     type="email"
-                    defaultValue="john@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-sm text-white outline-none focus:border-primary-500/40"
                   />
                 </div>
@@ -130,7 +182,8 @@ export default function SettingsClient() {
                   </label>
                   <input
                     type="text"
-                    defaultValue="Acme Inc"
+                    value={company}
+                    onChange={(e) => setCompany(e.target.value)}
                     className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-sm text-white outline-none focus:border-primary-500/40"
                   />
                 </div>
@@ -150,10 +203,15 @@ export default function SettingsClient() {
 
                 <div className="flex justify-end pt-4 border-t border-white/[0.06]">
                   <button
-                    onClick={handleSave}
-                    className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary-600/25 transition-all hover:bg-primary-500"
+                    onClick={handleSaveProfile}
+                    disabled={profileSaving}
+                    className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary-600/25 transition-all hover:bg-primary-500 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    <Save className="h-4 w-4" />
+                    {profileSaving ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Save className="h-4 w-4" />
+                    )}
                     Save Changes
                   </button>
                 </div>
