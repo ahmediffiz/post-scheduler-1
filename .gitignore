@@ -50,3 +50,8 @@ Thumbs.db
 
 # Next.js
 .next/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
