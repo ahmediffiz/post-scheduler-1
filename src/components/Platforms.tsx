@@ -4,11 +4,12 @@ import {
   XTwitterIcon, InstagramIcon, LinkedInIcon, FacebookIcon,
   YouTubeIcon, TikTokIcon, PinterestIcon, RedditIcon,
   DiscordIcon, ThreadsIcon, BlueskyIcon, MastodonIcon,
-  SlackIcon, TelegramIcon, MediumIcon, WordPressIcon,
-  DribbbleIcon, TwitchIcon,
+  TelegramIcon, MediumIcon,
 } from "@/components/icons/SocialIcons";
 import type { SVGProps } from "react";
 
+// Kept in sync with PLATFORM_LIMITS (lib/platforms.ts) — the platforms this
+// marquee shows are exactly the platforms that can actually be connected.
 const platforms: { name: string; icon: React.FC<SVGProps<SVGSVGElement>>; color: string }[] = [
   { name: "Instagram",    icon: InstagramIcon, color: "#E4405F" },
   { name: "X / Twitter",  icon: XTwitterIcon,  color: "#ffffff" },
@@ -22,12 +23,8 @@ const platforms: { name: string; icon: React.FC<SVGProps<SVGSVGElement>>; color:
   { name: "Threads",      icon: ThreadsIcon,    color: "#ffffff" },
   { name: "Bluesky",      icon: BlueskyIcon,    color: "#0085FF" },
   { name: "Mastodon",     icon: MastodonIcon,   color: "#6364FF" },
-  { name: "Slack",        icon: SlackIcon,       color: "#4A154B" },
   { name: "Telegram",     icon: TelegramIcon,   color: "#26A5E4" },
   { name: "Medium",       icon: MediumIcon,     color: "#ffffff" },
-  { name: "WordPress",    icon: WordPressIcon,  color: "#21759B" },
-  { name: "Dribbble",     icon: DribbbleIcon,   color: "#EA4C89" },
-  { name: "Twitch",       icon: TwitchIcon,     color: "#9146FF" },
 ];
 
 function PlatformPill({
@@ -60,7 +57,7 @@ export default function Platforms() {
           <span>Integrations</span>
         </div>
         <h2 className="mt-6 text-3xl font-bold text-white sm:text-4xl">
-          Connect to <span className="gradient-text">20+ platforms</span>
+          Connect to <span className="gradient-text">14+ platforms</span>
         </h2>
         <p className="mx-auto mt-4 max-w-2xl text-slate-400">
           Manage all your social media channels from one unified dashboard. Publish

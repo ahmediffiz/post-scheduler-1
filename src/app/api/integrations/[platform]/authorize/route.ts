@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getOAuthAuthorizeUrl, isPlatformConfigured } from "@/lib/social-auth";
+import { getAppBaseUrl } from "@/lib/app-url";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ platform: string }> }
 ) {
   const { platform } = await params;
-  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host;
-  const baseUrl = `https://${host}`;
+  const baseUrl = getAppBaseUrl(req);
 
   if (!isPlatformConfigured(platform)) {
     return NextResponse.redirect(

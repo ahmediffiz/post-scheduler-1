@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import { getAppBaseUrl } from "@/lib/app-url";
 
 const PROVIDERS: Record<string, {
   clientId: string; authUrl: string; scopes: string;
@@ -30,8 +31,7 @@ export async function GET(
   { params }: { params: Promise<{ provider: string }> }
 ) {
   const { provider } = await params;
-  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host;
-  const baseUrl = `https://${host}`;
+  const baseUrl = getAppBaseUrl(req);
 
   const config = PROVIDERS[provider];
   if (!config || !config.clientId) {

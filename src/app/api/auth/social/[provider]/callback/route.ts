@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { createSession, setSessionCookieOnResponse } from "@/lib/auth";
+import { getAppBaseUrl } from "@/lib/app-url";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 
@@ -35,8 +36,7 @@ export async function GET(
   { params }: { params: Promise<{ provider: string }> }
 ) {
   const { provider } = await params;
-  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host;
-  const baseUrl = `https://${host}`;
+  const baseUrl = getAppBaseUrl(req);
   const redirectUri = `${baseUrl}/api/auth/social/${provider}/callback`;
 
   const code = req.nextUrl.searchParams.get("code");

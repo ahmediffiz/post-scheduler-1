@@ -23,16 +23,15 @@ import PlatformIcon, { getPlatformConfig } from "./PlatformIcon";
 import { PLATFORM_LIMITS, getStrictestCharLimit } from "@/lib/platforms";
 import { SOCIAL_ICON_MAP } from "@/components/icons/SocialIcons";
 
-const allPlatforms = [
-  "twitter",
-  "instagram",
-  "linkedin",
-  "facebook",
-  "tiktok",
-  "pinterest",
-  "reddit",
-  "youtube",
-];
+// Only twitter's publish path is wired up server-side today (see
+// /api/posts/[id]/publish) — every other platform returns "coming soon".
+const PUBLISHABLE_PLATFORMS = new Set(["twitter"]);
+
+interface Channel {
+  id: number;
+  platform: string;
+  connected: boolean;
+}
 
 interface HashtagGroup {
   id: number;
@@ -51,10 +50,9 @@ export default function ComposeClient() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [content, setContent] = useState("");
-  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([
-    "twitter",
-    "linkedin",
-  ]);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
+  const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>([]);
+  const [loadingChannels, setLoadingChannels] = useState(true);
   const [scheduledAt, setScheduledAt] = useState("");
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -73,6 +71,22 @@ export default function ComposeClient() {
   // Fetch hashtag groups on mount
   useEffect(() => {
     fetch("/api/hashtags").then(r => r.json()).then(setHashtagGroups).catch(() => {});
+  }, []);
+
+  // Fetch the current user's actually connected channels — this list, not a
+  // hardcoded platform array, drives what "Publish to" shows.
+  useEffect(() => {
+    fetch("/api/channels")
+      .then((r) => r.json())
+      .then((data: Channel[]) => {
+        const platforms = Array.from(
+          new Set(data.filter((c) => c.connected).map((c) => c.platform))
+        );
+        setConnectedPlatforms(platforms);
+        setSelectedPlatforms(platforms);
+      })
+      .catch(() => {})
+      .finally(() => setLoadingChannels(false));
   }, []);
 
   const handleAiGenerate = async () => {
@@ -671,42 +685,64 @@ export default function ComposeClient() {
             <h3 className="mb-4 text-sm font-semibold text-white">
               Publish to
             </h3>
-            <div className="space-y-2">
-              {allPlatforms.map((p) => {
-                const config = getPlatformConfig(p);
-                const selected = selectedPlatforms.includes(p);
-                return (
-                  <button
-                    key={p}
-                    onClick={() => togglePlatform(p)}
-                    className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all ${
-                      selected
-                        ? "border-primary-500/30 bg-primary-500/10"
-                        : "border-white/[0.04] hover:border-white/[0.08] hover:bg-white/[0.02]"
-                    }`}
-                  >
-                    <PlatformIcon platform={p} size="sm" />
-                    <span className="flex-1 text-sm text-slate-300">
-                      {config.label}
-                    </span>
-                    {p === "twitter" && (
-                      <span className="mr-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[9px] font-medium text-blue-400">
-                        API
-                      </span>
-                    )}
-                    <div
-                      className={`flex h-5 w-5 items-center justify-center rounded-md border transition-all ${
+            {loadingChannels ? (
+              <div className="flex items-center justify-center py-6 text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+              </div>
+            ) : connectedPlatforms.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-white/[0.08] p-4 text-center">
+                <p className="text-xs text-slate-400">
+                  No channels connected yet.
+                </p>
+                <a
+                  href="/dashboard/channels"
+                  className="mt-2 inline-block text-xs font-medium text-primary-400 hover:text-primary-300"
+                >
+                  Connect a channel →
+                </a>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {connectedPlatforms.map((p) => {
+                  const config = getPlatformConfig(p);
+                  const selected = selectedPlatforms.includes(p);
+                  return (
+                    <button
+                      key={p}
+                      onClick={() => togglePlatform(p)}
+                      className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all ${
                         selected
-                          ? "border-primary-500 bg-primary-600"
-                          : "border-white/[0.15]"
+                          ? "border-primary-500/30 bg-primary-500/10"
+                          : "border-white/[0.04] hover:border-white/[0.08] hover:bg-white/[0.02]"
                       }`}
                     >
-                      {selected && <Check className="h-3 w-3 text-white" />}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                      <PlatformIcon platform={p} size="sm" />
+                      <span className="flex-1 text-sm text-slate-300">
+                        {config.label}
+                      </span>
+                      {PUBLISHABLE_PLATFORMS.has(p) ? (
+                        <span className="mr-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[9px] font-medium text-blue-400">
+                          API
+                        </span>
+                      ) : (
+                        <span className="mr-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-medium text-amber-400">
+                          Coming soon
+                        </span>
+                      )}
+                      <div
+                        className={`flex h-5 w-5 items-center justify-center rounded-md border transition-all ${
+                          selected
+                            ? "border-primary-500 bg-primary-600"
+                            : "border-white/[0.15]"
+                        }`}
+                      >
+                        {selected && <Check className="h-3 w-3 text-white" />}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Media upload */}

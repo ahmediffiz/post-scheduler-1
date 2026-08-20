@@ -12,7 +12,7 @@ const socialProviders = [
 ];
 
 const features = [
-  "20+ social media platforms",
+  "14+ social media platforms",
   "AI content generation",
   "Visual calendar scheduling",
   "Comprehensive analytics",

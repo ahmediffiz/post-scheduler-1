@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exchangeOAuthCode } from "@/lib/social-auth";
+import { getAppBaseUrl } from "@/lib/app-url";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ platform: string }> }
 ) {
   const { platform } = await params;
-  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || req.nextUrl.host;
-  const baseUrl = `https://${host}`;
+  const baseUrl = getAppBaseUrl(req);
   const redirectUri = `${baseUrl}/api/integrations/${platform}/callback`;
 
   const code = req.nextUrl.searchParams.get("code");

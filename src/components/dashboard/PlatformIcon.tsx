@@ -1,32 +1,32 @@
 import { SOCIAL_ICON_MAP } from "@/components/icons/SocialIcons";
+import { PLATFORM_LIMITS } from "@/lib/platforms";
 
-const platformConfig: Record<string, { label: string; bgClass: string }> = {
-  twitter:   { label: "X / Twitter",  bgClass: "bg-slate-700/40" },
-  instagram: { label: "Instagram",    bgClass: "bg-pink-600/20" },
-  linkedin:  { label: "LinkedIn",     bgClass: "bg-blue-600/20" },
-  facebook:  { label: "Facebook",     bgClass: "bg-blue-500/20" },
-  youtube:   { label: "YouTube",      bgClass: "bg-red-600/20" },
-  tiktok:    { label: "TikTok",       bgClass: "bg-slate-600/20" },
-  reddit:    { label: "Reddit",       bgClass: "bg-orange-600/20" },
-  pinterest: { label: "Pinterest",    bgClass: "bg-red-500/20" },
-  discord:   { label: "Discord",      bgClass: "bg-indigo-600/20" },
-  threads:   { label: "Threads",      bgClass: "bg-slate-600/20" },
-  bluesky:   { label: "Bluesky",      bgClass: "bg-sky-500/20" },
-  mastodon:  { label: "Mastodon",     bgClass: "bg-purple-600/20" },
-  telegram:  { label: "Telegram",     bgClass: "bg-sky-600/20" },
-  medium:    { label: "Medium",       bgClass: "bg-slate-600/20" },
-  wordpress: { label: "WordPress",    bgClass: "bg-blue-700/20" },
-  slack:     { label: "Slack",        bgClass: "bg-purple-700/20" },
-  dribbble:  { label: "Dribbble",     bgClass: "bg-pink-500/20" },
-  twitch:    { label: "Twitch",       bgClass: "bg-purple-500/20" },
+// Background tint per platform — purely cosmetic. Platform *labels* come
+// from PLATFORM_LIMITS (lib/platforms.ts), the single source of truth for
+// which platforms the app actually supports, so this never drifts into
+// listing platforms that can't be connected.
+const bgClassByPlatform: Record<string, string> = {
+  twitter:   "bg-slate-700/40",
+  instagram: "bg-pink-600/20",
+  linkedin:  "bg-blue-600/20",
+  facebook:  "bg-blue-500/20",
+  youtube:   "bg-red-600/20",
+  tiktok:    "bg-slate-600/20",
+  reddit:    "bg-orange-600/20",
+  pinterest: "bg-red-500/20",
+  discord:   "bg-indigo-600/20",
+  threads:   "bg-slate-600/20",
+  bluesky:   "bg-sky-500/20",
+  mastodon:  "bg-purple-600/20",
+  telegram:  "bg-sky-600/20",
+  medium:    "bg-slate-600/20",
 };
 
 export function getPlatformConfig(platform: string) {
-  const cfg = platformConfig[platform];
   const iconEntry = SOCIAL_ICON_MAP[platform];
   return {
-    label: cfg?.label || platform,
-    bgClass: cfg?.bgClass || "bg-slate-600/20",
+    label: PLATFORM_LIMITS[platform]?.label || platform,
+    bgClass: bgClassByPlatform[platform] || "bg-slate-600/20",
     brandColor: iconEntry?.color || "#64748b",
   };
 }
