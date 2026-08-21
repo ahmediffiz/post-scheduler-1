@@ -11,7 +11,7 @@ import {
   Check,
   X,
 } from "lucide-react";
-import PlatformIcon, { getPlatformConfig } from "./PlatformIcon";
+import PlatformIcon from "./PlatformIcon";
 import { PLATFORM_LIMITS } from "@/lib/platforms";
 
 interface Channel {
@@ -51,6 +51,10 @@ export default function ChannelsClient({
   const [channels, setChannels] = useState(initial);
   const [showAdd, setShowAdd] = useState(false);
   const [menuOpen, setMenuOpen] = useState<number | null>(null);
+  const [addError, setAddError] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState<string | null>(null);
+  const [telegramModal, setTelegramModal] = useState(false);
+  const [telegramChatId, setTelegramChatId] = useState("");
 
   const connected = channels.filter((c) => c.connected);
   const disconnected = channels.filter((c) => !c.connected);
@@ -73,22 +77,43 @@ export default function ChannelsClient({
     setMenuOpen(null);
   };
 
-  const handleAddChannel = async (platform: string) => {
-    const config = getPlatformConfig(platform);
-    const res = await fetch("/api/channels", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        platform,
-        name: `My ${config.label}`,
-        handle: `@user_${platform}`,
-        connected: true,
-        followers: 0,
-      }),
-    });
-    const newChannel = await res.json();
-    setChannels((prev) => [...prev, { ...newChannel, createdAt: new Date().toISOString() }]);
-    setShowAdd(false);
+  const handleConnectBluesky = async () => {
+    setAddError(null);
+    setConnecting("bluesky");
+    try {
+      const res = await fetch("/api/integrations/bluesky/connect", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to connect Bluesky");
+      setShowAdd(false);
+      router.refresh();
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : "Failed to connect Bluesky");
+    } finally {
+      setConnecting(null);
+    }
+  };
+
+  const handleConnectTelegram = async () => {
+    if (!telegramChatId.trim()) return;
+    setAddError(null);
+    setConnecting("telegram");
+    try {
+      const res = await fetch("/api/integrations/telegram/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chatId: telegramChatId.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to connect Telegram");
+      setTelegramModal(false);
+      setTelegramChatId("");
+      setShowAdd(false);
+      router.refresh();
+    } catch (err) {
+      setAddError(err instanceof Error ? err.message : "Failed to connect Telegram");
+    } finally {
+      setConnecting(null);
+    }
   };
 
   return (
@@ -274,20 +299,25 @@ export default function ChannelsClient({
                 );
                 const isOAuth = p.hasIntegration && p.authType === "oauth";
                 const isBotToken = p.hasIntegration && (p.authType === "bot_token" || p.authType === "app_password");
+                const isConnecting = connecting === p.key;
                 return (
                   <button
                     key={p.key}
                     onClick={() => {
-                      if (alreadyConnected) return;
+                      if (alreadyConnected || isConnecting) return;
+                      setAddError(null);
                       if (isOAuth) {
                         window.location.href = `/api/integrations/${p.key}/authorize`;
-                      } else {
-                        handleAddChannel(p.key);
+                      } else if (p.authType === "bot_token") {
+                        setTelegramChatId("");
+                        setTelegramModal(true);
+                      } else if (p.authType === "app_password") {
+                        handleConnectBluesky();
                       }
                     }}
-                    disabled={alreadyConnected}
+                    disabled={alreadyConnected || isConnecting}
                     className={`flex items-center gap-3 rounded-xl border p-3 transition-all ${
-                      alreadyConnected
+                      alreadyConnected || isConnecting
                         ? "border-white/[0.04] opacity-40 cursor-not-allowed"
                         : "border-white/[0.06] hover:border-primary-500/30 hover:bg-primary-500/5"
                     }`}
@@ -303,7 +333,7 @@ export default function ChannelsClient({
                     )}
                     {isBotToken && !alreadyConnected && (
                       <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-medium text-amber-400">
-                        Token
+                        {isConnecting ? "Connecting…" : "Token"}
                       </span>
                     )}
                     {alreadyConnected && (
@@ -313,6 +343,56 @@ export default function ChannelsClient({
                 );
               })}
             </div>
+            {addError && (
+              <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+                {addError}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Telegram chat ID modal */}
+      {telegramModal && (
+        <>
+          <div
+            className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm"
+            onClick={() => setTelegramModal(false)}
+          />
+          <div className="fixed inset-x-4 top-1/2 z-[60] mx-auto max-w-sm -translate-y-1/2 rounded-2xl border border-white/[0.08] bg-surface-light p-6 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-white">Connect Telegram</h3>
+              <button
+                onClick={() => setTelegramModal(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <p className="mb-3 text-xs text-slate-400">
+              Add the bot to the channel or group you want to post to, then enter its chat ID
+              (numeric, e.g. <code>-1001234567890</code>) or public username (e.g.{" "}
+              <code>@mychannel</code>).
+            </p>
+            <input
+              type="text"
+              value={telegramChatId}
+              onChange={(e) => setTelegramChatId(e.target.value)}
+              placeholder="@mychannel or -1001234567890"
+              className="w-full rounded-lg border border-white/[0.08] bg-black/20 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-primary-500/50 focus:outline-none"
+            />
+            {addError && (
+              <div className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+                {addError}
+              </div>
+            )}
+            <button
+              onClick={handleConnectTelegram}
+              disabled={!telegramChatId.trim() || connecting === "telegram"}
+              className="mt-4 w-full rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:bg-primary-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {connecting === "telegram" ? "Connecting…" : "Connect"}
+            </button>
           </div>
         </>
       )}

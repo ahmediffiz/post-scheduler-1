@@ -3,6 +3,8 @@ import { posts, channels } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { postTweet } from "@/lib/twitter";
+import { sendTelegramMessage } from "@/lib/telegram";
+import { postToBluesky } from "@/lib/bluesky";
 
 export async function POST(
   req: NextRequest,
@@ -57,6 +59,41 @@ export async function POST(
         };
       } catch (err) {
         results.twitter = {
+          success: false,
+          error: err instanceof Error ? err.message : "Unknown error",
+        };
+      }
+    } else if (platform === "telegram" || platform === "bluesky") {
+      try {
+        const channelRows = await db
+          .select()
+          .from(channels)
+          .where(
+            and(
+              eq(channels.platform, platform),
+              eq(channels.connected, true),
+              ...(post.userId ? [eq(channels.userId, post.userId)] : [])
+            )
+          )
+          .limit(1);
+
+        if (!channelRows.length) {
+          results[platform] = {
+            success: false,
+            error: `No connected ${platform} account`,
+          };
+          continue;
+        }
+
+        if (platform === "telegram") {
+          const msg = await sendTelegramMessage(channelRows[0].id, post.content);
+          results.telegram = { success: true, tweetId: String(msg.message_id) };
+        } else {
+          const record = await postToBluesky(channelRows[0].id, post.content);
+          results.bluesky = { success: true, tweetId: record.uri };
+        }
+      } catch (err) {
+        results[platform] = {
           success: false,
           error: err instanceof Error ? err.message : "Unknown error",
         };

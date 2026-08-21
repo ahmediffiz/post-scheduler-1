@@ -2,6 +2,8 @@ import { db } from "@/db";
 import { posts, channels } from "@/db/schema";
 import { eq, and, lte } from "drizzle-orm";
 import { postTweet } from "./twitter";
+import { sendTelegramMessage } from "./telegram";
+import { postToBluesky } from "./bluesky";
 
 /**
  * Process all scheduled posts that are due for publishing.
@@ -63,6 +65,44 @@ export async function processScheduledPosts() {
           }).where(eq(posts.id, post.id));
         } catch (err) {
           platformResults.twitter = {
+            success: false,
+            error: err instanceof Error ? err.message : "Unknown error",
+          };
+        }
+      } else if (platform === "telegram" || platform === "bluesky") {
+        try {
+          const channelRows = await db
+            .select()
+            .from(channels)
+            .where(
+              and(
+                eq(channels.platform, platform),
+                eq(channels.connected, true),
+                ...(post.userId ? [eq(channels.userId, post.userId)] : [])
+              )
+            )
+            .limit(1);
+
+          if (!channelRows.length) {
+            platformResults[platform] = { success: false, error: `No connected ${platform} account` };
+            continue;
+          }
+
+          const externalId =
+            platform === "telegram"
+              ? String((await sendTelegramMessage(channelRows[0].id, post.content)).message_id)
+              : (await postToBluesky(channelRows[0].id, post.content)).uri;
+
+          platformResults[platform] = { success: true };
+          anySuccess = true;
+
+          const publishedIds = (post.publishedIds as Record<string, string>) || {};
+          publishedIds[platform] = externalId;
+          await db.update(posts).set({
+            publishedIds,
+          }).where(eq(posts.id, post.id));
+        } catch (err) {
+          platformResults[platform] = {
             success: false,
             error: err instanceof Error ? err.message : "Unknown error",
           };
