@@ -22,3 +22,13 @@ export function getAppBaseUrl(req: NextRequest): string {
 
   return PRODUCTION_APP_URL;
 }
+
+/**
+ * Same canonical URL, for contexts without a NextRequest (e.g. building a
+ * publicly-fetchable media URL to hand to a social platform's API). Always
+ * resolves to the production domain unless APP_URL is set — there's no
+ * request to inspect for a localhost host here.
+ */
+export function getPublicAppUrl(): string {
+  return (process.env.APP_URL || PRODUCTION_APP_URL).replace(/\/+$/, "");
+}

@@ -68,8 +68,10 @@ export function getPlatformOAuthConfig(platform: string): PlatformOAuthConfig | 
       useBotToken: false,
     },
     instagram: {
-      clientId: env("INSTAGRAM_CLIENT_ID"),
-      clientSecret: env("INSTAGRAM_CLIENT_SECRET"),
+      // Instagram business publishing rides on a linked Facebook Page, so it
+      // reuses the same Facebook app credentials rather than a separate app.
+      clientId: env("FACEBOOK_CLIENT_ID"),
+      clientSecret: env("FACEBOOK_CLIENT_SECRET"),
       authUrl: "https://www.facebook.com/v19.0/dialog/oauth",
       tokenUrl: "https://graph.facebook.com/v19.0/oauth/access_token",
       scopes: "instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement",
@@ -277,7 +279,7 @@ export async function exchangeOAuthCode(
   if (!tokenRes.ok) {
     const err = await tokenRes.text();
     console.error(`${platform} token exchange failed:`, err);
-    throw new Error(`${platform} token exchange failed`);
+    throw new Error(`${platform} token exchange failed: ${err.slice(0, 300)}`);
   }
 
   const tokens = await tokenRes.json();
@@ -356,23 +358,163 @@ export async function exchangeOAuthCode(
     and(eq(channels.userId, oauthState.userId!), eq(channels.platform, platform), ...(platformUserId ? [eq(channels.platformUserId, platformUserId)] : []))
   ).limit(1);
 
+  let channelId: number;
   if (existing.length) {
+    channelId = existing[0].id;
     await db.update(channels).set({
       accessToken, refreshToken,
       tokenExpiresAt: new Date(Date.now() + expiresIn * 1000),
       connected: true, name: userName, handle: userHandle,
-    }).where(eq(channels.id, existing[0].id));
+    }).where(eq(channels.id, channelId));
   } else {
-    await db.insert(channels).values({
+    const [inserted] = await db.insert(channels).values({
       userId: oauthState.userId, platform, name: userName, handle: userHandle,
       platformUserId, accessToken, refreshToken,
       tokenExpiresAt: new Date(Date.now() + expiresIn * 1000),
       connected: true, followers: 0,
-    });
+    }).returning();
+    channelId = inserted.id;
   }
 
   // Clean up state
   await db.delete(oauthStates).where(eq(oauthStates.id, oauthState.id));
 
+  // Best-effort discovery of platform-specific resource ids (Facebook Page,
+  // linked Instagram business account, YouTube channel, Pinterest board,
+  // Discord webhook) needed to publish. Failure here shouldn't fail the
+  // connect — publishing will just surface a clear error until the
+  // underlying resource exists.
+  await runPostConnectHook(platform, channelId, accessToken, tokens);
+
   return { userId: oauthState.userId! };
+}
+
+/**
+ * After connecting certain platforms, we need extra resource ids that
+ * aren't part of the basic user profile — e.g. which Facebook Page to post
+ * as, or which Instagram/YouTube/Pinterest account is linked to it. Stored
+ * on the channel's `metadata` column so publishPost() can use it directly.
+ */
+async function runPostConnectHook(
+  platform: string,
+  channelId: number,
+  accessToken: string,
+  tokens?: Record<string, unknown>
+) {
+  try {
+    if (platform === "discord") {
+      // The webhook.incoming scope hands back a ready-to-post webhook
+      // (id/token/channel_id/guild_id) directly in the token response —
+      // no bot install needed to publish messages with it.
+      const webhook = tokens?.webhook as
+        | { id: string; token: string; channel_id: string; guild_id: string }
+        | undefined;
+      if (webhook) {
+        await db.update(channels).set({
+          metadata: {
+            webhookId: webhook.id,
+            webhookToken: webhook.token,
+            webhookUrl: `https://discord.com/api/webhooks/${webhook.id}/${webhook.token}`,
+            discordChannelId: webhook.channel_id,
+            guildId: webhook.guild_id,
+          },
+        }).where(eq(channels.id, channelId));
+      }
+    } else if (platform === "facebook") {
+      const res = await fetch(
+        `https://graph.facebook.com/v19.0/me/accounts?fields=id,name,access_token&access_token=${encodeURIComponent(accessToken)}`
+      );
+      const data = await res.json();
+      const page = data?.data?.[0];
+      if (page) {
+        await db.update(channels).set({
+          metadata: { pageId: page.id, pageAccessToken: page.access_token, pageName: page.name },
+        }).where(eq(channels.id, channelId));
+      }
+    } else if (platform === "instagram") {
+      const res = await fetch(
+        `https://graph.facebook.com/v19.0/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${encodeURIComponent(accessToken)}`
+      );
+      const data = await res.json();
+      const page = (data?.data || []).find((p: { instagram_business_account?: { id: string } }) => p.instagram_business_account);
+      if (page) {
+        await db.update(channels).set({
+          metadata: {
+            pageId: page.id,
+            pageAccessToken: page.access_token,
+            igUserId: page.instagram_business_account.id,
+          },
+        }).where(eq(channels.id, channelId));
+      }
+    } else if (platform === "youtube") {
+      const res = await fetch("https://www.googleapis.com/youtube/v3/channels?mine=true&part=id", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const data = await res.json();
+      const ytChannel = data?.items?.[0];
+      if (ytChannel) {
+        await db.update(channels).set({
+          metadata: { youtubeChannelId: ytChannel.id },
+        }).where(eq(channels.id, channelId));
+      }
+    } else if (platform === "pinterest") {
+      const res = await fetch("https://api.pinterest.com/v5/boards", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const data = await res.json();
+      const board = data?.items?.[0];
+      if (board) {
+        await db.update(channels).set({
+          metadata: { boardId: board.id },
+        }).where(eq(channels.id, channelId));
+      }
+    }
+  } catch (e) {
+    console.error(`${platform} post-connect setup failed:`, e);
+  }
+}
+
+/**
+ * Get a valid access token for a channel, refreshing it first if it's close
+ * to expiry and a refresh token is available. Falls back to whatever token
+ * is stored if refresh isn't supported or fails — the platform API call
+ * will then surface a clear auth error instead of failing silently here.
+ */
+export async function getValidAccessToken(platform: string, channelId: number): Promise<string> {
+  const [channel] = await db.select().from(channels).where(eq(channels.id, channelId)).limit(1);
+  if (!channel?.accessToken) throw new Error(`${platform} channel is not connected — reconnect it`);
+
+  const expiringSoon = channel.tokenExpiresAt && channel.tokenExpiresAt.getTime() < Date.now() + 5 * 60 * 1000;
+  if (!expiringSoon || !channel.refreshToken) return channel.accessToken;
+
+  const config = getPlatformOAuthConfig(platform);
+  if (!config?.tokenUrl || !config.clientId) return channel.accessToken;
+
+  try {
+    const res = await fetch(config.tokenUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: channel.refreshToken,
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+      }),
+    });
+    if (!res.ok) return channel.accessToken;
+
+    const tokens = await res.json();
+    if (!tokens.access_token) return channel.accessToken;
+
+    await db.update(channels).set({
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token || channel.refreshToken,
+      tokenExpiresAt: new Date(Date.now() + (tokens.expires_in || 3600) * 1000),
+    }).where(eq(channels.id, channelId));
+
+    return tokens.access_token as string;
+  } catch (e) {
+    console.error(`${platform} token refresh failed:`, e);
+    return channel.accessToken;
+  }
 }

@@ -2,9 +2,7 @@ import { db } from "@/db";
 import { posts, channels } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
-import { postTweet } from "@/lib/twitter";
-import { sendTelegramMessage } from "@/lib/telegram";
-import { postToBluesky } from "@/lib/bluesky";
+import { publishToPlatform } from "@/lib/publish";
 
 export async function POST(
   req: NextRequest,
@@ -25,95 +23,52 @@ export async function POST(
   }
 
   const post = postRows[0];
-  const results: Record<string, { success: boolean; tweetId?: string; error?: string }> = {};
+  const results: Record<string, { success: boolean; externalId?: string; error?: string }> = {};
 
   // Publish to each selected platform
   for (const platform of post.platforms) {
-    if (platform === "twitter") {
-      try {
-        // Find connected Twitter channel for this user
-        const channelRows = await db
-          .select()
-          .from(channels)
-          .where(
-            and(
-              eq(channels.platform, "twitter"),
-              eq(channels.connected, true),
-              ...(post.userId ? [eq(channels.userId, post.userId)] : [])
-            )
+    try {
+      const channelRows = await db
+        .select()
+        .from(channels)
+        .where(
+          and(
+            eq(channels.platform, platform),
+            eq(channels.connected, true),
+            ...(post.userId ? [eq(channels.userId, post.userId)] : [])
           )
-          .limit(1);
+        )
+        .limit(1);
 
-        if (!channelRows.length) {
-          results.twitter = {
-            success: false,
-            error: "No connected Twitter account",
-          };
-          continue;
-        }
-
-        const tweetResult = await postTweet(channelRows[0].id, post.content);
-        results.twitter = {
-          success: true,
-          tweetId: tweetResult.data?.id,
-        };
-      } catch (err) {
-        results.twitter = {
-          success: false,
-          error: err instanceof Error ? err.message : "Unknown error",
-        };
-      }
-    } else if (platform === "telegram" || platform === "bluesky") {
-      try {
-        const channelRows = await db
-          .select()
-          .from(channels)
-          .where(
-            and(
-              eq(channels.platform, platform),
-              eq(channels.connected, true),
-              ...(post.userId ? [eq(channels.userId, post.userId)] : [])
-            )
-          )
-          .limit(1);
-
-        if (!channelRows.length) {
-          results[platform] = {
-            success: false,
-            error: `No connected ${platform} account`,
-          };
-          continue;
-        }
-
-        if (platform === "telegram") {
-          const msg = await sendTelegramMessage(channelRows[0].id, post.content);
-          results.telegram = { success: true, tweetId: String(msg.message_id) };
-        } else {
-          const record = await postToBluesky(channelRows[0].id, post.content);
-          results.bluesky = { success: true, tweetId: record.uri };
-        }
-      } catch (err) {
+      if (!channelRows.length) {
         results[platform] = {
           success: false,
-          error: err instanceof Error ? err.message : "Unknown error",
+          error: `No connected ${platform} account`,
         };
+        continue;
       }
-    } else {
-      // Other platforms — mark as pending integration
+
+      const externalId = await publishToPlatform(
+        platform,
+        channelRows[0].id,
+        post.content,
+        post.mediaUrls.length > 0 ? post.mediaUrls : undefined
+      );
+      results[platform] = { success: true, externalId };
+    } catch (err) {
       results[platform] = {
         success: false,
-        error: `${platform} integration coming soon`,
+        error: err instanceof Error ? err.message : "Unknown error",
       };
     }
   }
 
   // Update post status
-  const allSucceeded = Object.values(results).every((r) => r.success);
   const anySucceeded = Object.values(results).some((r) => r.success);
 
   const publishedIds: Record<string, string> = {};
   for (const [platform, result] of Object.entries(results)) {
-    if (result.tweetId) publishedIds[platform] = result.tweetId;
+    if (result.externalId) publishedIds[platform] = result.externalId;
   }
 
   await db

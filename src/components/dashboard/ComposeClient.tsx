@@ -23,10 +23,6 @@ import PlatformIcon, { getPlatformConfig } from "./PlatformIcon";
 import { PLATFORM_LIMITS, getStrictestCharLimit } from "@/lib/platforms";
 import { SOCIAL_ICON_MAP } from "@/components/icons/SocialIcons";
 
-// Only twitter's publish path is wired up server-side today (see
-// /api/posts/[id]/publish) — every other platform returns "coming soon".
-const PUBLISHABLE_PLATFORMS = new Set(["twitter"]);
-
 interface Channel {
   id: number;
   platform: string;
@@ -53,6 +49,7 @@ export default function ComposeClient() {
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
   const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>([]);
   const [loadingChannels, setLoadingChannels] = useState(true);
+  const [platformStatus, setPlatformStatus] = useState<Record<string, boolean>>({});
   const [scheduledAt, setScheduledAt] = useState("");
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -71,6 +68,12 @@ export default function ComposeClient() {
   // Fetch hashtag groups on mount
   useEffect(() => {
     fetch("/api/hashtags").then(r => r.json()).then(setHashtagGroups).catch(() => {});
+  }, []);
+
+  // Which platforms have server-side env vars configured — drives the
+  // "Coming soon" badge below (connected + configured = selectable).
+  useEffect(() => {
+    fetch("/api/integrations/status").then(r => r.json()).then(setPlatformStatus).catch(() => {});
   }, []);
 
   // Fetch the current user's actually connected channels — this list, not a
@@ -720,7 +723,7 @@ export default function ComposeClient() {
                       <span className="flex-1 text-sm text-slate-300">
                         {config.label}
                       </span>
-                      {PUBLISHABLE_PLATFORMS.has(p) ? (
+                      {platformStatus[p] ? (
                         <span className="mr-1 rounded bg-blue-500/15 px-1.5 py-0.5 text-[9px] font-medium text-blue-400">
                           API
                         </span>

@@ -230,8 +230,18 @@ export async function postTweet(channelId: number, text: string, mediaUrls?: str
 
   if (!res.ok) {
     const err = await res.text();
-    console.error("Tweet post failed:", err);
-    throw new Error("Failed to post tweet");
+    console.error("Tweet post failed:", res.status, err);
+    // Surface the real API error (e.g. permission/scope issues, duplicate
+    // content, suspended app) instead of a generic message — this was
+    // previously swallowed, making failures look like silent no-ops.
+    let reason = err;
+    try {
+      const parsed = JSON.parse(err);
+      reason = parsed.detail || parsed.title || parsed.errors?.[0]?.message || err;
+    } catch {
+      // not JSON, use raw text
+    }
+    throw new Error(`Twitter post failed (${res.status}): ${reason.slice(0, 300)}`);
   }
 
   return res.json();

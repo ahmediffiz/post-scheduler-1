@@ -51,6 +51,10 @@ export const channels = pgTable("channels", {
   refreshToken: text("refresh_token"),
   tokenExpiresAt: timestamp("token_expires_at"),
   platformUserId: varchar("platform_user_id", { length: 255 }),
+  // Platform-specific extras that don't fit the generic columns above, e.g.
+  // { pageId, pageAccessToken } for Facebook, { igUserId } for Instagram,
+  // { guildId } for Discord, { boardId } for Pinterest, { subreddit } for Reddit.
+  metadata: jsonb("metadata").$type<Record<string, string>>().default({}).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

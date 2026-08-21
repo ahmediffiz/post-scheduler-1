@@ -1,9 +1,7 @@
 import { db } from "@/db";
 import { posts, channels } from "@/db/schema";
 import { eq, and, lte } from "drizzle-orm";
-import { postTweet } from "./twitter";
-import { sendTelegramMessage } from "./telegram";
-import { postToBluesky } from "./bluesky";
+import { publishToPlatform } from "./publish";
 
 /**
  * Process all scheduled posts that are due for publishing.
@@ -29,86 +27,46 @@ export async function processScheduledPosts() {
     let anySuccess = false;
 
     for (const platform of post.platforms) {
-      if (platform === "twitter") {
-        try {
-          const channelRows = await db
-            .select()
-            .from(channels)
-            .where(
-              and(
-                eq(channels.platform, "twitter"),
-                eq(channels.connected, true),
-                ...(post.userId ? [eq(channels.userId, post.userId)] : [])
-              )
+      try {
+        const channelRows = await db
+          .select()
+          .from(channels)
+          .where(
+            and(
+              eq(channels.platform, platform),
+              eq(channels.connected, true),
+              ...(post.userId ? [eq(channels.userId, post.userId)] : [])
             )
-            .limit(1);
+          )
+          .limit(1);
 
-          if (!channelRows.length) {
-            platformResults.twitter = { success: false, error: "No connected Twitter account" };
-            continue;
-          }
-
-          const tweetResult = await postTweet(
-            channelRows[0].id,
-            post.content,
-            post.mediaUrls.length > 0 ? post.mediaUrls : undefined
-          );
-
-          platformResults.twitter = { success: true };
-          anySuccess = true;
-
-          // Store the tweet ID
-          const publishedIds = (post.publishedIds as Record<string, string>) || {};
-          publishedIds.twitter = tweetResult.data?.id;
-          await db.update(posts).set({
-            publishedIds,
-          }).where(eq(posts.id, post.id));
-        } catch (err) {
-          platformResults.twitter = {
-            success: false,
-            error: err instanceof Error ? err.message : "Unknown error",
-          };
+        if (!channelRows.length) {
+          platformResults[platform] = { success: false, error: `No connected ${platform} account` };
+          continue;
         }
-      } else if (platform === "telegram" || platform === "bluesky") {
-        try {
-          const channelRows = await db
-            .select()
-            .from(channels)
-            .where(
-              and(
-                eq(channels.platform, platform),
-                eq(channels.connected, true),
-                ...(post.userId ? [eq(channels.userId, post.userId)] : [])
-              )
-            )
-            .limit(1);
 
-          if (!channelRows.length) {
-            platformResults[platform] = { success: false, error: `No connected ${platform} account` };
-            continue;
-          }
+        const externalId = await publishToPlatform(
+          platform,
+          channelRows[0].id,
+          post.content,
+          post.mediaUrls.length > 0 ? post.mediaUrls : undefined
+        );
 
-          const externalId =
-            platform === "telegram"
-              ? String((await sendTelegramMessage(channelRows[0].id, post.content)).message_id)
-              : (await postToBluesky(channelRows[0].id, post.content)).uri;
+        platformResults[platform] = { success: true };
+        anySuccess = true;
 
-          platformResults[platform] = { success: true };
-          anySuccess = true;
-
+        if (externalId) {
           const publishedIds = (post.publishedIds as Record<string, string>) || {};
           publishedIds[platform] = externalId;
           await db.update(posts).set({
             publishedIds,
           }).where(eq(posts.id, post.id));
-        } catch (err) {
-          platformResults[platform] = {
-            success: false,
-            error: err instanceof Error ? err.message : "Unknown error",
-          };
         }
-      } else {
-        platformResults[platform] = { success: false, error: "Integration pending" };
+      } catch (err) {
+        platformResults[platform] = {
+          success: false,
+          error: err instanceof Error ? err.message : "Unknown error",
+        };
       }
     }
 
