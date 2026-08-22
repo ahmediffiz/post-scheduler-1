@@ -241,7 +241,14 @@ export async function postTweet(channelId: number, text: string, mediaUrls?: str
     } catch {
       // not JSON, use raw text
     }
-    throw new Error(`Twitter post failed (${res.status}): ${reason.slice(0, 300)}`);
+    // 403 on this endpoint is almost always the X Developer app's access
+    // tier, not a bug — the Free tier does not include write access to
+    // POST /2/tweets, only Basic and above do.
+    const hint =
+      res.status === 403
+        ? " — check your X Developer Portal app has a paid tier (Free tier can't post) and Read+Write permissions"
+        : "";
+    throw new Error(`Twitter post failed (${res.status}): ${reason.slice(0, 300)}${hint}`);
   }
 
   return res.json();

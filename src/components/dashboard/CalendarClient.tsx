@@ -7,6 +7,7 @@ import {
   Clock,
   CheckCircle2,
   FileText,
+  AlertTriangle,
 } from "lucide-react";
 import PlatformIcon from "./PlatformIcon";
 
@@ -28,12 +29,14 @@ const statusIcons: Record<string, typeof Clock> = {
   scheduled: Clock,
   published: CheckCircle2,
   draft: FileText,
+  failed: AlertTriangle,
 };
 
 const statusColors: Record<string, string> = {
   published: "border-l-accent-400 bg-accent-500/5",
   scheduled: "border-l-blue-400 bg-blue-500/5",
   draft: "border-l-slate-500 bg-slate-500/5",
+  failed: "border-l-red-400 bg-red-500/5",
 };
 
 export default function CalendarClient({ posts }: { posts: Post[] }) {
@@ -148,6 +151,7 @@ export default function CalendarClient({ posts }: { posts: Post[] }) {
               const hasPublished = dayPosts.some((p) => p.status === "published");
               const hasScheduled = dayPosts.some((p) => p.status === "scheduled");
               const hasDraft = dayPosts.some((p) => p.status === "draft");
+              const hasFailed = dayPosts.some((p) => p.status === "failed");
 
               return (
                 <button
@@ -209,6 +213,9 @@ export default function CalendarClient({ posts }: { posts: Post[] }) {
                       {hasDraft && (
                         <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
                       )}
+                      {hasFailed && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
+                      )}
                     </div>
                   )}
                 </button>
@@ -229,6 +236,10 @@ export default function CalendarClient({ posts }: { posts: Post[] }) {
             <div className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-slate-500" />
               <span className="text-[11px] text-slate-500">Draft</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-red-400" />
+              <span className="text-[11px] text-slate-500">Failed</span>
             </div>
           </div>
         </div>

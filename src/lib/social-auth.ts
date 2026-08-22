@@ -263,7 +263,10 @@ export async function exchangeOAuthCode(
     tokenBody.client_id = config.clientId;
     tokenBody.code_verifier = oauthState.codeVerifier;
     headers.Authorization = `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString("base64")}`;
-  } else if (platform === "reddit") {
+  } else if (platform === "reddit" || platform === "pinterest") {
+    // Both require the client credentials as HTTP Basic Auth rather than in
+    // the body — sending them as body params here previously made Pinterest
+    // connections fail at the token-exchange step.
     headers.Authorization = `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString("base64")}`;
   } else {
     tokenBody.client_id = config.clientId;

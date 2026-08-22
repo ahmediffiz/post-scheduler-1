@@ -13,8 +13,9 @@ import {
   Calendar,
   Loader2,
   Send,
+  AlertTriangle,
 } from "lucide-react";
-import PlatformIcon from "./PlatformIcon";
+import PlatformIcon, { getPlatformConfig } from "./PlatformIcon";
 
 interface Post {
   id: number;
@@ -24,11 +25,15 @@ interface Post {
   platforms: string[];
   queueOrder: number;
   createdAt: string;
+  publishError?: string | null;
 }
+
+type PublishResult = { success: boolean; externalId?: string; error?: string };
 
 const statusConfig: Record<string, { label: string; cls: string; icon: typeof Clock }> = {
   scheduled: { label: "Scheduled", cls: "bg-blue-500/15 text-blue-400", icon: Clock },
   draft: { label: "Draft", cls: "bg-slate-500/15 text-slate-400", icon: FileText },
+  failed: { label: "Failed", cls: "bg-red-500/15 text-red-400", icon: AlertTriangle },
 };
 
 export default function QueueClient({ posts: initial }: { posts: Post[] }) {
@@ -36,6 +41,20 @@ export default function QueueClient({ posts: initial }: { posts: Post[] }) {
   const [items, setItems] = useState(initial);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
+  const [publishingId, setPublishingId] = useState<number | null>(null);
+  const [publishResults, setPublishResults] = useState<Record<number, Record<string, PublishResult>>>({});
+
+  // `items` seeds from `initial` on mount only (useState ignores later prop
+  // changes) — without this, a router.refresh() after publishing re-fetches
+  // `initial` on the server but this component keeps showing its stale
+  // first-render list, so a just-published post appears stuck in the queue.
+  // Adjusting state during render (React's documented pattern for this,
+  // rather than an effect) avoids an extra commit-then-effect render pass.
+  const [prevInitial, setPrevInitial] = useState(initial);
+  if (initial !== prevInitial) {
+    setPrevInitial(initial);
+    setItems(initial);
+  }
 
   const toggleSelect = (id: number) => {
     setSelected((prev) => {
@@ -85,8 +104,27 @@ export default function QueueClient({ posts: initial }: { posts: Post[] }) {
   };
 
   const handlePublishNow = async (postId: number) => {
-    await fetch(`/api/posts/${postId}/publish`, { method: "POST" });
-    router.refresh();
+    setPublishingId(postId);
+    setPublishResults((prev) => {
+      const next = { ...prev };
+      delete next[postId];
+      return next;
+    });
+    try {
+      const res = await fetch(`/api/posts/${postId}/publish`, { method: "POST" });
+      const data = await res.json().catch(() => null);
+      if (data?.results) {
+        const anyFailed = Object.values(data.results as Record<string, PublishResult>).some(
+          (r) => !r.success
+        );
+        if (anyFailed) {
+          setPublishResults((prev) => ({ ...prev, [postId]: data.results }));
+        }
+      }
+    } finally {
+      setPublishingId(null);
+      router.refresh();
+    }
   };
 
   return (
@@ -154,11 +192,15 @@ export default function QueueClient({ posts: initial }: { posts: Post[] }) {
           {items.map((post, idx) => {
             const sc = statusConfig[post.status] || statusConfig.draft;
             const StatusIcon = sc.icon;
+            const freshFailures = publishResults[post.id]
+              ? Object.entries(publishResults[post.id]).filter(([, r]) => !r.success)
+              : null;
             return (
               <div
                 key={post.id}
-                className="glow-card flex items-center gap-3 p-4 transition-all hover:border-white/[0.12]"
+                className="glow-card p-4 transition-all hover:border-white/[0.12]"
               >
+              <div className="flex items-center gap-3">
                 {/* Select */}
                 <button
                   onClick={() => toggleSelect(post.id)}
@@ -223,11 +265,41 @@ export default function QueueClient({ posts: initial }: { posts: Post[] }) {
                 {/* Actions */}
                 <button
                   onClick={() => handlePublishNow(post.id)}
-                  className="shrink-0 rounded-lg border border-primary-500/30 bg-primary-500/10 px-3 py-1.5 text-xs font-medium text-primary-400 transition-all hover:bg-primary-500/20"
+                  disabled={publishingId === post.id}
+                  className="shrink-0 rounded-lg border border-primary-500/30 bg-primary-500/10 px-3 py-1.5 text-xs font-medium text-primary-400 transition-all hover:bg-primary-500/20 disabled:opacity-50"
                   title="Publish now"
                 >
-                  <Send className="h-3 w-3" />
+                  {publishingId === post.id ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Send className="h-3 w-3" />
+                  )}
                 </button>
+              </div>
+
+              {/* Per-platform failure details — from the publish attempt
+                  just made, or persisted from the last cron/manual attempt
+                  if this post is sitting in "failed" status. */}
+              {freshFailures && freshFailures.length > 0 ? (
+                <div className="mt-3 space-y-1 rounded-lg border border-red-500/20 bg-red-500/5 p-3">
+                  {freshFailures.map(([platform, r]) => (
+                    <p key={platform} className="text-[11px] text-red-400">
+                      <span className="font-medium capitalize">
+                        {getPlatformConfig(platform).label}:
+                      </span>{" "}
+                      {r.error || "Failed"}
+                    </p>
+                  ))}
+                </div>
+              ) : (
+                !publishResults[post.id] &&
+                post.status === "failed" &&
+                post.publishError && (
+                  <div className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 p-3">
+                    <p className="text-[11px] text-red-400">{post.publishError}</p>
+                  </div>
+                )
+              )}
               </div>
             );
           })}

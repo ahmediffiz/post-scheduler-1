@@ -63,8 +63,15 @@ export async function POST(
     }
   }
 
-  // Update post status
+  // Update post status. A post that fails on every platform is marked
+  // "failed" (not left as "scheduled" forever) so it's visible and
+  // retryable instead of looking stuck; a partial success still counts as
+  // published, matching the scheduler's behavior in scheduler.ts.
   const anySucceeded = Object.values(results).some((r) => r.success);
+  const failureMessages = Object.values(results)
+    .filter((r) => !r.success)
+    .map((r) => r.error)
+    .join("; ");
 
   const publishedIds: Record<string, string> = {};
   for (const [platform, result] of Object.entries(results)) {
@@ -74,9 +81,10 @@ export async function POST(
   await db
     .update(posts)
     .set({
-      status: anySucceeded ? "published" : post.status,
+      status: anySucceeded ? "published" : "failed",
       publishedAt: anySucceeded ? new Date() : post.publishedAt,
       publishedIds: { ...((post.publishedIds as Record<string, string>) || {}), ...publishedIds },
+      publishError: failureMessages || null,
       updatedAt: new Date(),
     })
     .where(eq(posts.id, postId));

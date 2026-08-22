@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function QueuePage() {
   const user = await requireUser();
   const queued = await db.select().from(posts)
-    .where(and(eq(posts.userId, user.id), inArray(posts.status, ["scheduled", "draft"])))
+    .where(and(eq(posts.userId, user.id), inArray(posts.status, ["scheduled", "draft", "failed"])))
     .orderBy(asc(posts.queueOrder), asc(posts.scheduledAt));
 
   const serialized = queued.map((p) => ({
@@ -17,6 +17,7 @@ export default async function QueuePage() {
     platforms: p.platforms, queueOrder: p.queueOrder,
     scheduledAt: p.scheduledAt?.toISOString() ?? null,
     createdAt: p.createdAt.toISOString(),
+    publishError: p.publishError,
   }));
 
   return <QueueClient posts={serialized} />;
