@@ -3,6 +3,7 @@ import { posts, channels } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
+import { getAccountOwnerId } from "@/lib/team";
 
 const DAY_MS = 86400000;
 
@@ -21,14 +22,15 @@ export async function GET(req: NextRequest) {
   const to = toParam ? new Date(toParam) : new Date();
   const from = fromParam ? new Date(fromParam) : new Date(to.getTime() - 30 * DAY_MS);
 
+  const ownerId = await getAccountOwnerId(auth.userId);
   const allPosts = await db
     .select()
     .from(posts)
-    .where(eq(posts.userId, auth.userId));
+    .where(eq(posts.userId, ownerId));
   const allChannels = await db
     .select()
     .from(channels)
-    .where(eq(channels.userId, auth.userId));
+    .where(eq(channels.userId, ownerId));
 
   const filteredPosts = platformFilter
     ? allPosts.filter((p) => p.platforms.includes(platformFilter))

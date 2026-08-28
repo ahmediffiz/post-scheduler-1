@@ -3,18 +3,21 @@ import { posts } from "@/db/schema";
 import { eq, and, inArray, asc } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
+import { getAccountOwnerId } from "@/lib/team";
 
 /**
- * GET — Fetch queued (scheduled + draft + failed) posts for the current user, ordered by queue position
+ * GET — Fetch queued (scheduled + draft + failed) posts for the current
+ * team, ordered by queue position
  */
 export async function GET(req: NextRequest) {
   const auth = await requireApiUser(req);
   if (auth instanceof NextResponse) return auth;
 
+  const ownerId = await getAccountOwnerId(auth.userId);
   const queued = await db
     .select()
     .from(posts)
-    .where(and(eq(posts.userId, auth.userId), inArray(posts.status, ["scheduled", "draft", "failed"])))
+    .where(and(eq(posts.userId, ownerId), inArray(posts.status, ["scheduled", "draft", "failed"])))
     .orderBy(asc(posts.queueOrder), asc(posts.scheduledAt));
 
   const serialized = queued.map((p) => ({
@@ -29,7 +32,7 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * PATCH — Reorder queue or bulk update the current user's posts
+ * PATCH — Reorder queue or bulk update the current team's posts
  * Body: { reorder: [{ id: number, queueOrder: number }] }
  *    or: { bulkAction: "delete" | "schedule" | "draft", ids: number[], scheduledAt?: string }
  */
@@ -37,6 +40,7 @@ export async function PATCH(req: NextRequest) {
   const auth = await requireApiUser(req);
   if (auth instanceof NextResponse) return auth;
 
+  const ownerId = await getAccountOwnerId(auth.userId);
   const body = await req.json();
 
   // Reorder
@@ -45,7 +49,7 @@ export async function PATCH(req: NextRequest) {
       await db
         .update(posts)
         .set({ queueOrder: item.queueOrder, updatedAt: new Date() })
-        .where(and(eq(posts.id, item.id), eq(posts.userId, auth.userId)));
+        .where(and(eq(posts.id, item.id), eq(posts.userId, ownerId)));
     }
     return NextResponse.json({ success: true, action: "reorder" });
   }
@@ -53,7 +57,7 @@ export async function PATCH(req: NextRequest) {
   // Bulk actions
   if (body.bulkAction && body.ids && Array.isArray(body.ids)) {
     const ids = body.ids as number[];
-    const scope = and(inArray(posts.id, ids), eq(posts.userId, auth.userId));
+    const scope = and(inArray(posts.id, ids), eq(posts.userId, ownerId));
 
     if (body.bulkAction === "delete") {
       const deleted = await db.delete(posts).where(scope).returning({ id: posts.id });
@@ -63,7 +67,7 @@ export async function PATCH(req: NextRequest) {
     if (body.bulkAction === "draft") {
       const updated = await db
         .update(posts)
-        .set({ status: "draft", scheduledAt: null, updatedAt: new Date() })
+        .set({ status: "draft", scheduledAt: null, lastEditedBy: auth.userId, updatedAt: new Date() })
         .where(scope)
         .returning({ id: posts.id });
       return NextResponse.json({ success: true, action: "draft", count: updated.length });
@@ -76,6 +80,7 @@ export async function PATCH(req: NextRequest) {
           status: "scheduled",
           scheduledAt: new Date(body.scheduledAt),
           publishError: null,
+          lastEditedBy: auth.userId,
           updatedAt: new Date(),
         })
         .where(scope)

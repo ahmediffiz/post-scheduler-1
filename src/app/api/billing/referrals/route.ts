@@ -3,23 +3,23 @@ import { referrals, users } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import { requireApiUser } from "@/lib/auth";
 
-/** List referrals for a user */
+/** Personal referral program — tied to whoever is logged in, regardless of team role. */
 export async function GET(req: NextRequest) {
-  const userId = parseInt(req.nextUrl.searchParams.get("userId") || "1");
+  const auth = await requireApiUser(req);
+  if (auth instanceof NextResponse) return auth;
 
-  // Get user's referral code
-  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  const [user] = await db.select().from(users).where(eq(users.id, auth.userId)).limit(1);
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
-  // Generate referral code if not exists
   let referralCode = user.referralCode;
   if (!referralCode) {
     referralCode = `REF-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-    await db.update(users).set({ referralCode }).where(eq(users.id, userId));
+    await db.update(users).set({ referralCode }).where(eq(users.id, auth.userId));
   }
 
-  const refs = await db.select().from(referrals).where(eq(referrals.referrerId, userId)).orderBy(desc(referrals.createdAt));
+  const refs = await db.select().from(referrals).where(eq(referrals.referrerId, auth.userId)).orderBy(desc(referrals.createdAt));
 
   const totalEarned = refs.reduce((s, r) => s + r.commissionCents, 0);
   const totalPaid = refs.filter(r => r.paidOut).reduce((s, r) => s + r.commissionCents, 0);

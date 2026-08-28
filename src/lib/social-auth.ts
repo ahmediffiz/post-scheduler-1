@@ -1,7 +1,9 @@
 import crypto from "crypto";
 import { db } from "@/db";
-import { channels, oauthStates } from "@/db/schema";
+import { channels, oauthStates, users } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
+import { getAccountOwnerId } from "@/lib/team";
+import { assertWithinLimit, PlanLimitError } from "@/lib/plans";
 
 /**
  * Centralized multi-platform OAuth configuration.
@@ -356,9 +358,10 @@ export async function exchangeOAuthCode(
     }
   }
 
-  // Upsert channel
+  // Upsert channel — scoped to the team's shared channel list, not just this member's own.
+  const ownerId = await getAccountOwnerId(oauthState.userId!);
   const existing = await db.select().from(channels).where(
-    and(eq(channels.userId, oauthState.userId!), eq(channels.platform, platform), ...(platformUserId ? [eq(channels.platformUserId, platformUserId)] : []))
+    and(eq(channels.userId, ownerId), eq(channels.platform, platform), ...(platformUserId ? [eq(channels.platformUserId, platformUserId)] : []))
   ).limit(1);
 
   let channelId: number;
@@ -370,8 +373,17 @@ export async function exchangeOAuthCode(
       connected: true, name: userName, handle: userHandle,
     }).where(eq(channels.id, channelId));
   } else {
+    const [owner] = await db.select({ plan: users.plan }).from(users).where(eq(users.id, ownerId)).limit(1);
+    try {
+      const currentChannels = await db.select({ id: channels.id }).from(channels).where(eq(channels.userId, ownerId));
+      assertWithinLimit(owner?.plan || "starter", "channels", currentChannels.length, "connected channels");
+    } catch (err) {
+      await db.delete(oauthStates).where(eq(oauthStates.id, oauthState.id));
+      throw err instanceof PlanLimitError ? new Error("channel_limit_reached") : err;
+    }
+
     const [inserted] = await db.insert(channels).values({
-      userId: oauthState.userId, platform, name: userName, handle: userHandle,
+      userId: ownerId, platform, name: userName, handle: userHandle,
       platformUserId, accessToken, refreshToken,
       tokenExpiresAt: new Date(Date.now() + expiresIn * 1000),
       connected: true, followers: 0,

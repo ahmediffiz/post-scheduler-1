@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/db";
+import { users } from "@/db/schema";
+import { eq } from "drizzle-orm";
 import { createCheckout, isLemonSqueezyConfigured } from "@/lib/lemonsqueezy";
 import { getPlanConfig } from "@/lib/plans";
-import { getCurrentUser } from "@/lib/auth";
+import { requireApiUser } from "@/lib/auth";
+import { getTeamContext } from "@/lib/team";
 
 /**
  * POST /api/billing/checkout
- * Creates a Lemon Squeezy checkout session and returns the URL
+ * Creates a Lemon Squeezy checkout session and returns the URL. The plan
+ * governs the whole team's limits, so only a team admin can start one, and
+ * it's always billed to the team owner's account.
  */
 export async function POST(req: NextRequest) {
   if (!isLemonSqueezyConfigured()) {
@@ -15,11 +21,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Identity comes from the session, never from the request body.
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireApiUser(req);
+  if (auth instanceof NextResponse) return auth;
+
+  const ctx = await getTeamContext(auth.userId);
+  if (ctx.role !== "admin") {
+    return NextResponse.json({ error: "Only team admins can change the plan" }, { status: 403 });
   }
+
+  const [owner] = await db.select().from(users).where(eq(users.id, ctx.ownerId)).limit(1);
+  if (!owner) return NextResponse.json({ error: "Team owner not found" }, { status: 404 });
 
   const { plan, billing } = await req.json();
   if (!plan) {
@@ -42,8 +53,8 @@ export async function POST(req: NextRequest) {
   try {
     const checkoutUrl = await createCheckout({
       variantId,
-      userId: user.id,
-      email: user.email,
+      userId: owner.id,
+      email: owner.email,
       redirectUrl,
     });
 

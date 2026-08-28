@@ -3,6 +3,7 @@ import { reports, posts, channels } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
+import { getAccountOwnerId } from "@/lib/team";
 
 /** GET — List saved reports for the current user */
 export async function GET(req: NextRequest) {
@@ -35,8 +36,9 @@ export async function POST(req: NextRequest) {
   const dateFrom = new Date(from);
   const dateTo = new Date(to);
 
-  const allPosts = await db.select().from(posts).where(eq(posts.userId, auth.userId));
-  const allChannels = await db.select().from(channels).where(eq(channels.userId, auth.userId));
+  const ownerId = await getAccountOwnerId(auth.userId);
+  const allPosts = await db.select().from(posts).where(eq(posts.userId, ownerId));
+  const allChannels = await db.select().from(channels).where(eq(channels.userId, ownerId));
 
   const inRange = allPosts.filter((p) => p.createdAt >= dateFrom && p.createdAt <= dateTo);
   const published = inRange.filter((p) => p.status === "published");

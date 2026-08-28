@@ -2,9 +2,16 @@ import { db } from "@/db";
 import { activityLog, users } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiUser } from "@/lib/auth";
+import { getTeamContext } from "@/lib/team";
 
 export async function GET(req: NextRequest) {
-  const limit = parseInt(req.nextUrl.searchParams.get("limit") || "50");
+  const auth = await requireApiUser(req);
+  if (auth instanceof NextResponse) return auth;
+
+  const limit = Math.min(parseInt(req.nextUrl.searchParams.get("limit") || "50"), 100);
+  const { workspaceId } = await getTeamContext(auth.userId);
+
   const logs = await db
     .select({
       id: activityLog.id,
@@ -19,6 +26,7 @@ export async function GET(req: NextRequest) {
     })
     .from(activityLog)
     .leftJoin(users, eq(activityLog.userId, users.id))
+    .where(eq(activityLog.workspaceId, workspaceId))
     .orderBy(desc(activityLog.createdAt))
     .limit(limit);
 
@@ -27,11 +35,4 @@ export async function GET(req: NextRequest) {
     createdAt: l.createdAt.toISOString(),
     user: l.userName ? `${l.userName} ${l.userLastName}` : "System",
   })));
-}
-
-export async function POST(req: NextRequest) {
-  const { userId, action, entityType, entityId, details, workspaceId } = await req.json();
-  if (!action || !entityType) return NextResponse.json({ error: "action and entityType required" }, { status: 400 });
-  const [log] = await db.insert(activityLog).values({ userId, action, entityType, entityId, details, workspaceId }).returning();
-  return NextResponse.json(log, { status: 201 });
 }

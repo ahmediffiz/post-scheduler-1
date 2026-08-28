@@ -15,6 +15,20 @@
       "when": 1787349064742,
       "tag": "0001_add_channels_metadata",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1787947646506,
+      "tag": "0002_add_user_notification_prefs",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1787948813774,
+      "tag": "0003_fix_user_fk_ondelete",
+      "breakpoints": true
     }
   ]
 }

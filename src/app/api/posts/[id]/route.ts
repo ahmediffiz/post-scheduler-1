@@ -3,6 +3,7 @@ import { posts } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
+import { getAccountOwnerId } from "@/lib/team";
 
 export async function PATCH(
   req: NextRequest,
@@ -11,6 +12,7 @@ export async function PATCH(
   const auth = await requireApiUser(req);
   if (auth instanceof NextResponse) return auth;
 
+  const ownerId = await getAccountOwnerId(auth.userId);
   const { id } = await params;
   const body = await req.json();
   const updated = await db
@@ -22,9 +24,10 @@ export async function PATCH(
         scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : null,
       }),
       ...(body.platforms !== undefined && { platforms: body.platforms }),
+      lastEditedBy: auth.userId,
       updatedAt: new Date(),
     })
-    .where(and(eq(posts.id, parseInt(id)), eq(posts.userId, auth.userId)))
+    .where(and(eq(posts.id, parseInt(id)), eq(posts.userId, ownerId)))
     .returning();
 
   if (!updated.length) {
@@ -40,10 +43,11 @@ export async function DELETE(
   const auth = await requireApiUser(req);
   if (auth instanceof NextResponse) return auth;
 
+  const ownerId = await getAccountOwnerId(auth.userId);
   const { id } = await params;
   const deleted = await db
     .delete(posts)
-    .where(and(eq(posts.id, parseInt(id)), eq(posts.userId, auth.userId)))
+    .where(and(eq(posts.id, parseInt(id)), eq(posts.userId, ownerId)))
     .returning({ id: posts.id });
 
   if (!deleted.length) {

@@ -2,6 +2,7 @@ import { db } from "@/db";
 import { posts, channels } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
+import { getAccountOwnerId } from "@/lib/team";
 import OverviewClient from "@/components/dashboard/OverviewClient";
 
 export const dynamic = "force-dynamic";
@@ -14,16 +15,17 @@ function dateKey(d: Date): string {
 
 export default async function DashboardPage() {
   const user = await requireUser();
+  const ownerId = await getAccountOwnerId(user.id);
 
   const allPosts = await db
     .select()
     .from(posts)
-    .where(eq(posts.userId, user.id))
+    .where(eq(posts.userId, ownerId))
     .orderBy(desc(posts.createdAt));
   const allChannels = await db
     .select()
     .from(channels)
-    .where(eq(channels.userId, user.id));
+    .where(eq(channels.userId, ownerId));
 
   const publishedPosts = allPosts.filter((p) => p.status === "published");
 

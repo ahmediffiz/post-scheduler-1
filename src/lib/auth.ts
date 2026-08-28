@@ -57,6 +57,16 @@ export function clearSessionCookieOnResponse(response: NextResponse) {
   return response;
 }
 
+/**
+ * Restricts a post-login/signup redirect target to a same-site relative
+ * path, so a crafted `?redirect=` query param can't send the browser to an
+ * external site (open redirect) right after authenticating.
+ */
+export function sanitizeRedirectPath(path: string | null | undefined, fallback = "/dashboard"): string {
+  if (!path || !path.startsWith("/") || path.startsWith("//")) return fallback;
+  return path;
+}
+
 export async function getSessionToken(): Promise<string | undefined> {
   try {
     const cookieStore = await cookies();

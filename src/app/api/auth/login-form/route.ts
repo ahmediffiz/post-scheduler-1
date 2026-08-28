@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
-import { createSession, setSessionCookieOnResponse } from "@/lib/auth";
+import { createSession, setSessionCookieOnResponse, sanitizeRedirectPath } from "@/lib/auth";
 
 /**
  * Server-side form login handler.
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData();
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
-    const redirectTo = (formData.get("redirect") as string) || "/dashboard";
+    const redirectTo = sanitizeRedirectPath(formData.get("redirect") as string);
 
     if (!email || !password) {
       return NextResponse.redirect(`${baseUrl}/login?error=Email+and+password+are+required`);

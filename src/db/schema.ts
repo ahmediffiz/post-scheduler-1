@@ -26,6 +26,11 @@ export const users = pgTable("users", {
   // Referral
   referralCode: varchar("referral_code", { length: 20 }),
   referredBy: integer("referred_by"),
+  // Notification preferences — { postPublished, postFailed, weeklySummary }
+  notificationPrefs: jsonb("notification_prefs")
+    .$type<{ postPublished: boolean; postFailed: boolean; weeklySummary: boolean }>()
+    .default({ postPublished: true, postFailed: true, weeklySummary: false })
+    .notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -254,7 +259,7 @@ export const teamInvites = pgTable("team_invites", {
   workspaceId: integer("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
   email: varchar("email", { length: 255 }).notNull(),
   role: varchar("role", { length: 20 }).default("member").notNull(),
-  invitedBy: integer("invited_by").references(() => users.id),
+  invitedBy: integer("invited_by").references(() => users.id, { onDelete: "set null" }),
   token: varchar("token", { length: 255 }).notNull().unique(),
   status: varchar("status", { length: 20 }).default("pending").notNull(), // pending | accepted | expired
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -301,7 +306,7 @@ export const tasks = pgTable("tasks", {
   workspaceId: integer("workspace_id"),
   postId: integer("post_id").references(() => posts.id, { onDelete: "cascade" }),
   assignedTo: integer("assigned_to").notNull().references(() => users.id, { onDelete: "cascade" }),
-  assignedBy: integer("assigned_by").references(() => users.id),
+  assignedBy: integer("assigned_by").references(() => users.id, { onDelete: "set null" }),
   title: varchar("title", { length: 255 }).notNull(),
   description: text("description"),
   status: varchar("status", { length: 20 }).default("todo").notNull(), // todo | in_progress | done

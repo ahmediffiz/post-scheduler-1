@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from "react";
 import {
-  CreditCard, Check, Crown, Zap, ArrowUpRight,
+  CreditCard, Check, Crown,
   Download, Copy, Users, Loader2, Gift, TrendingUp,
-  FileText, AlertCircle, X,
+  FileText, AlertCircle, Lock,
 } from "lucide-react";
 
 type Tab = "plan" | "usage" | "invoices" | "referrals";
@@ -15,6 +15,8 @@ interface Referral { id: number; referredEmail: string; status: string; commissi
 
 const PLAN_COLORS: Record<string, string> = { starter: "from-slate-500 to-slate-600", pro: "from-primary-500 to-purple-500", business: "from-amber-500 to-orange-500" };
 
+const LS_ENV_VARS = ["LEMON_SQUEEZY_API_KEY", "LEMON_SQUEEZY_STORE_ID", "LEMON_SQUEEZY_WEBHOOK_SECRET"];
+
 export default function BillingClient() {
   const [tab, setTab] = useState<Tab>("plan");
   const [subscription, setSubscription] = useState<Record<string, unknown> | null>(null);
@@ -22,8 +24,10 @@ export default function BillingClient() {
   const [invoicesList, setInvoicesList] = useState<Invoice[]>([]);
   const [referralData, setReferralData] = useState<Record<string, unknown> | null>(null);
   const [plans, setPlans] = useState<Record<string, unknown>[]>([]);
+  const [lsConfigured, setLsConfigured] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
+  const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -31,41 +35,53 @@ export default function BillingClient() {
     fetch("/api/billing/usage").then(r => r.json()).then(d => setUsage(d.usage)).catch(() => {});
     fetch("/api/billing/invoices").then(r => r.json()).then(setInvoicesList).catch(() => {});
     fetch("/api/billing/referrals").then(r => r.json()).then(setReferralData).catch(() => {});
-    fetch("/api/billing/plans").then(r => r.json()).then(setPlans).catch(() => {});
+    fetch("/api/billing/plans").then(r => r.json()).then(d => { setPlans(d.plans || []); setLsConfigured(!!d.lemonSqueezyConfigured); }).catch(() => {});
   }, []);
 
   const flash = (msg: string) => { setSuccess(msg); setTimeout(() => setSuccess(""), 2500); };
   const copyText = (t: string) => { navigator.clipboard.writeText(t); setCopied(true); setTimeout(() => setCopied(false), 2000); };
 
+  const isAdmin = (subscription as Record<string, unknown>)?.isAdmin !== false;
+
   const changePlan = async (plan: string) => {
     setLoading(true);
-    // Try Lemon Squeezy checkout first (identity is taken from the session server-side)
-    const checkoutRes = await fetch("/api/billing/checkout", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ plan, billing: "monthly" }),
-    });
-    const checkoutData = await checkoutRes.json();
+    setError("");
+    try {
+      // Try Lemon Squeezy checkout first (identity is taken from the session server-side)
+      const checkoutRes = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan, billing: "monthly" }),
+      });
+      const checkoutData = await checkoutRes.json();
 
-    if (checkoutData.checkoutUrl) {
-      // Redirect to Lemon Squeezy hosted checkout
-      window.location.assign(checkoutData.checkoutUrl);
-      return;
-    }
+      if (checkoutData.checkoutUrl) {
+        window.location.assign(checkoutData.checkoutUrl);
+        return;
+      }
+      if (!checkoutRes.ok && checkoutRes.status === 403) {
+        setError(checkoutData.error);
+        return;
+      }
 
-    // Fallback: local simulation if LS not configured
-    const res = await fetch("/api/billing/subscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan }) });
-    if (res.ok) {
+      // Fallback: local simulation if LS not configured
+      const res = await fetch("/api/billing/subscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan }) });
       const data = await res.json();
+      if (!res.ok) { setError(data.error || "Failed to change plan"); return; }
       setSubscription((prev: Record<string, unknown> | null) => ({ ...(prev || {}), plan, subscription: data.subscription }));
       flash(`Upgraded to ${plan.charAt(0).toUpperCase() + plan.slice(1)}!`);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const cancelSub = async () => {
+    if (!confirm("Cancel your subscription and downgrade to Starter?")) return;
     setLoading(true);
-    await fetch("/api/billing/subscription", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: 1 }) });
+    setError("");
+    const res = await fetch("/api/billing/subscription", { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { setError(data.error || "Failed to cancel"); setLoading(false); return; }
     setSubscription((prev: Record<string, unknown> | null) => ({ ...(prev || {}), plan: "starter" }));
     flash("Subscription canceled.");
     setLoading(false);
@@ -97,6 +113,35 @@ export default function BillingClient() {
         <p className="mt-1 text-sm text-slate-400">Manage your plan, usage, invoices, and referrals.</p>
       </div>
 
+      {lsConfigured === false && (
+        <div className="mb-6 rounded-xl border border-amber-500/20 bg-amber-500/5 p-5">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+            <div>
+              <p className="text-sm font-semibold text-amber-400">Lemon Squeezy isn&apos;t configured yet</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Set these environment variables to enable real checkout and subscription management. Until then, &quot;Upgrade&quot; simulates the plan change locally.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {LS_ENV_VARS.map((v) => (
+                  <code key={v} className="rounded bg-black/30 px-2 py-1 text-[11px] text-amber-300">{v}</code>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!isAdmin && (
+        <div className="mb-6 flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-xs text-slate-400">
+          <Lock className="h-3.5 w-3.5 shrink-0" /> Only team admins can change the plan or cancel the subscription. You can still view usage and invoices.
+        </div>
+      )}
+
+      {error && (
+        <div className="mb-6 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">{error}</div>
+      )}
+
       <div className="mb-6 flex flex-wrap gap-2">
         {tabs.map(t => (
           <button key={t.key} onClick={() => setTab(t.key)} className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition-all ${tab === t.key ? "bg-primary-600/15 text-primary-400" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}>
@@ -116,12 +161,12 @@ export default function BillingClient() {
                 <p className="mt-1 text-2xl font-bold text-white">{currentPlan.charAt(0).toUpperCase() + currentPlan.slice(1)}</p>
               </div>
               <div className="flex gap-2">
-                {typeof (subscription as Record<string, unknown>)?.portalUrl === "string" && (
+                {isAdmin && typeof (subscription as Record<string, unknown>)?.portalUrl === "string" && (
                   <a href={(subscription as Record<string, unknown>).portalUrl as string} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-white/20 px-3 py-1.5 text-xs text-white/70 hover:bg-white/10">
                     Manage on Lemon Squeezy
                   </a>
                 )}
-                {currentPlan !== "starter" && (
+                {isAdmin && currentPlan !== "starter" && (
                   <button onClick={cancelSub} disabled={loading} className="rounded-lg border border-red-500/20 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/10 disabled:opacity-50">
                     Cancel Plan
                   </button>
@@ -152,8 +197,8 @@ export default function BillingClient() {
                   </ul>
                   <button
                     onClick={() => !isCurrent && changePlan(slug)}
-                    disabled={isCurrent || loading}
-                    className={`mt-6 w-full rounded-xl py-2.5 text-sm font-semibold transition-all ${isCurrent ? "bg-white/[0.06] text-slate-500 cursor-default" : "bg-primary-600 text-white hover:bg-primary-500 shadow-lg shadow-primary-600/25"}`}
+                    disabled={isCurrent || loading || !isAdmin}
+                    className={`mt-6 w-full rounded-xl py-2.5 text-sm font-semibold transition-all ${isCurrent ? "bg-white/[0.06] text-slate-500 cursor-default" : "bg-primary-600 text-white hover:bg-primary-500 shadow-lg shadow-primary-600/25 disabled:opacity-40"}`}
                   >
                     {loading ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : isCurrent ? "Current Plan" : `Upgrade to ${p.name as string}`}
                   </button>
@@ -191,6 +236,7 @@ export default function BillingClient() {
             })}
             {!usage && <p className="py-8 text-center text-sm text-slate-500">Loading usage data...</p>}
           </div>
+          <p className="mt-6 text-xs text-slate-600">Usage is shared across your whole team.</p>
         </div>
       )}
 

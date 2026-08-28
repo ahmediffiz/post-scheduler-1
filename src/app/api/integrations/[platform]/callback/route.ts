@@ -33,8 +33,9 @@ export async function GET(
     );
   } catch (err) {
     console.error(`${platform} callback error:`, err);
-    return NextResponse.redirect(
-      `${baseUrl}/dashboard/channels?error=${platform}_callback_failed`
-    );
+    const code = err instanceof Error && err.message === "channel_limit_reached"
+      ? "channel_limit_reached"
+      : `${platform}_callback_failed`;
+    return NextResponse.redirect(`${baseUrl}/dashboard/channels?error=${code}`);
   }
 }

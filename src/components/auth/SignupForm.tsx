@@ -23,6 +23,8 @@ const features = [
 export default function SignupForm() {
   const searchParams = useSearchParams();
   const error = searchParams.get("error");
+  const redirect = searchParams.get("redirect") || "/dashboard";
+  const prefillEmail = searchParams.get("email") || "";
 
   return (
     <div className="flex min-h-screen">
@@ -107,6 +109,7 @@ export default function SignupForm() {
             method="POST"
             className="mt-8 space-y-5"
           >
+            <input type="hidden" name="redirect" value={redirect} />
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="firstName" className="mb-1.5 block text-sm font-medium text-slate-300">
@@ -126,7 +129,7 @@ export default function SignupForm() {
               <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-300">
                 Email address
               </label>
-              <input id="email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-primary-500/40 focus:ring-1 focus:ring-primary-500/20 transition-all" />
+              <input id="email" name="email" type="email" required autoComplete="email" defaultValue={prefillEmail} placeholder="you@example.com" className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-primary-500/40 focus:ring-1 focus:ring-primary-500/20 transition-all" />
             </div>
 
             <div>

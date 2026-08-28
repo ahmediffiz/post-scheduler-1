@@ -26,7 +26,8 @@ export const PLANS: Record<string, PlanConfig> = {
     postsPerMonth: 200,
     aiImages: 10,
     aiVideos: 0,
-    teamMembers: 1,
+    // Includes the account owner, so this allows 2 invited teammates.
+    teamMembers: 3,
     webhooks: 0,
     apiAccess: false,
     lsVariantIdMonthly: process.env.LS_STARTER_MONTHLY_VARIANT_ID || "",
@@ -36,6 +37,7 @@ export const PLANS: Record<string, PlanConfig> = {
       "200 posts/month",
       "AI text generation",
       "10 AI images/month",
+      "Up to 2 team members",
       "Visual calendar",
       "Basic analytics",
       "Email support",
@@ -109,6 +111,23 @@ export function getPlanByVariantId(variantId: string): PlanConfig | undefined {
   return Object.values(PLANS).find(
     (p) => p.lsVariantIdMonthly === variantId || p.lsVariantIdYearly === variantId
   );
+}
+
+export class PlanLimitError extends Error {}
+
+/** Throws PlanLimitError when currentUsage is already at/over the plan's limit for `metric`. */
+export function assertWithinLimit(
+  plan: string,
+  metric: "channels" | "postsPerMonth" | "aiImages" | "aiVideos" | "teamMembers" | "webhooks",
+  currentUsage: number,
+  label: string
+) {
+  const { allowed, limit } = checkLimit(plan, metric, currentUsage);
+  if (!allowed) {
+    throw new PlanLimitError(
+      `You've reached the ${getPlanConfig(plan).name} plan's limit of ${limit} ${label}. Upgrade your plan to add more.`
+    );
+  }
 }
 
 export function checkLimit(

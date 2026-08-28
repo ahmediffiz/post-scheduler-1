@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { channels } from "@/db/schema";
+import { channels, users } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { requireApiUser } from "@/lib/auth";
+import { getAccountOwnerId } from "@/lib/team";
+import { assertWithinLimit, PlanLimitError } from "@/lib/plans";
 import { isPlatformConfigured } from "@/lib/social-auth";
 import { createBlueskySession, getBlueskyProfile } from "@/lib/bluesky";
 
@@ -21,13 +23,14 @@ export async function POST(req: NextRequest) {
     const name = profile?.displayName || session.handle;
     const handle = `@${session.handle}`;
     const followers = profile?.followersCount ?? 0;
+    const ownerId = await getAccountOwnerId(auth.userId);
 
     const existing = await db
       .select()
       .from(channels)
       .where(
         and(
-          eq(channels.userId, auth.userId),
+          eq(channels.userId, ownerId),
           eq(channels.platform, "bluesky"),
           eq(channels.platformUserId, session.did)
         )
@@ -47,8 +50,12 @@ export async function POST(req: NextRequest) {
     if (existing.length) {
       await db.update(channels).set(values).where(eq(channels.id, existing[0].id));
     } else {
+      const [owner] = await db.select({ plan: users.plan }).from(users).where(eq(users.id, ownerId)).limit(1);
+      const current = await db.select({ id: channels.id }).from(channels).where(eq(channels.userId, ownerId));
+      assertWithinLimit(owner?.plan || "starter", "channels", current.length, "connected channels");
+
       await db.insert(channels).values({
-        userId: auth.userId,
+        userId: ownerId,
         platform: "bluesky",
         platformUserId: session.did,
         ...values,
@@ -60,7 +67,7 @@ export async function POST(req: NextRequest) {
     console.error("Bluesky connect error:", err);
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to connect Bluesky" },
-      { status: 400 }
+      { status: err instanceof PlanLimitError ? 402 : 400 }
     );
   }
 }

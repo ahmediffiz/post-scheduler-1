@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "notification_prefs" jsonb DEFAULT '{"postPublished":true,"postFailed":true,"weeklySummary":false}'::jsonb NOT NULL;

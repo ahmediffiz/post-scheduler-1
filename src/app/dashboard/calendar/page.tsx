@@ -2,16 +2,18 @@ import { db } from "@/db";
 import { posts } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
+import { getAccountOwnerId } from "@/lib/team";
 import CalendarClient from "@/components/dashboard/CalendarClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function CalendarPage() {
   const user = await requireUser();
+  const ownerId = await getAccountOwnerId(user.id);
   const allPosts = await db
     .select()
     .from(posts)
-    .where(eq(posts.userId, user.id))
+    .where(eq(posts.userId, ownerId))
     .orderBy(desc(posts.createdAt));
 
   const serialized = allPosts.map((p) => ({

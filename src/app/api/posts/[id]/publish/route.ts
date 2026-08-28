@@ -4,6 +4,7 @@ import { eq, and } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { publishToPlatform } from "@/lib/publish";
 import { requireApiUser } from "@/lib/auth";
+import { getAccountOwnerId } from "@/lib/team";
 
 export async function POST(
   req: NextRequest,
@@ -12,14 +13,15 @@ export async function POST(
   const auth = await requireApiUser(req);
   if (auth instanceof NextResponse) return auth;
 
+  const ownerId = await getAccountOwnerId(auth.userId);
   const { id } = await params;
   const postId = parseInt(id);
 
-  // Get the post — scoped to the authenticated user
+  // Get the post — scoped to the team's shared posts
   const postRows = await db
     .select()
     .from(posts)
-    .where(and(eq(posts.id, postId), eq(posts.userId, auth.userId)))
+    .where(and(eq(posts.id, postId), eq(posts.userId, ownerId)))
     .limit(1);
 
   if (!postRows.length) {

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { channels } from "@/db/schema";
+import { channels, users } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { requireApiUser } from "@/lib/auth";
+import { getAccountOwnerId } from "@/lib/team";
+import { assertWithinLimit, PlanLimitError } from "@/lib/plans";
 import { isPlatformConfigured } from "@/lib/social-auth";
 import { getTelegramBotInfo, getTelegramChat } from "@/lib/telegram";
 
@@ -27,13 +29,14 @@ export async function POST(req: NextRequest) {
     const name = chat.title || chat.username || chat.first_name || "Telegram";
     const handle = chat.username ? `@${chat.username}` : `Chat ${chat.id}`;
     const platformUserId = String(chat.id);
+    const ownerId = await getAccountOwnerId(auth.userId);
 
     const existing = await db
       .select()
       .from(channels)
       .where(
         and(
-          eq(channels.userId, auth.userId),
+          eq(channels.userId, ownerId),
           eq(channels.platform, "telegram"),
           eq(channels.platformUserId, platformUserId)
         )
@@ -46,8 +49,12 @@ export async function POST(req: NextRequest) {
         .set({ connected: true, name, handle })
         .where(eq(channels.id, existing[0].id));
     } else {
+      const [owner] = await db.select({ plan: users.plan }).from(users).where(eq(users.id, ownerId)).limit(1);
+      const current = await db.select({ id: channels.id }).from(channels).where(eq(channels.userId, ownerId));
+      assertWithinLimit(owner?.plan || "starter", "channels", current.length, "connected channels");
+
       await db.insert(channels).values({
-        userId: auth.userId,
+        userId: ownerId,
         platform: "telegram",
         name,
         handle,
@@ -62,7 +69,7 @@ export async function POST(req: NextRequest) {
     console.error("Telegram connect error:", err);
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to connect Telegram" },
-      { status: 400 }
+      { status: err instanceof PlanLimitError ? 402 : 400 }
     );
   }
 }

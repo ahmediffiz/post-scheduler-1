@@ -2,6 +2,7 @@ import { db } from "@/db";
 import { channels } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
+import { getAccountOwnerId } from "@/lib/team";
 import ChannelsClient from "@/components/dashboard/ChannelsClient";
 
 export const dynamic = "force-dynamic";
@@ -13,10 +14,11 @@ export default async function ChannelsPage({
 }) {
   const user = await requireUser();
   const params = await searchParams;
+  const ownerId = await getAccountOwnerId(user.id);
   const allChannels = await db
     .select()
     .from(channels)
-    .where(eq(channels.userId, user.id));
+    .where(eq(channels.userId, ownerId));
 
   const serialized = allChannels.map((c) => ({
     id: c.id, platform: c.platform, name: c.name, handle: c.handle,

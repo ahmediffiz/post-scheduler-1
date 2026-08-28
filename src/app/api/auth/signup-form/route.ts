@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
-import { createSession, setSessionCookieOnResponse } from "@/lib/auth";
+import { createSession, setSessionCookieOnResponse, sanitizeRedirectPath } from "@/lib/auth";
 
 /**
  * Server-side form signup handler.
@@ -19,6 +19,7 @@ export async function POST(req: NextRequest) {
     const lastName = formData.get("lastName") as string;
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
+    const redirectTo = sanitizeRedirectPath(formData.get("redirect") as string);
 
     if (!firstName || !lastName || !email || !password) {
       return NextResponse.redirect(`${baseUrl}/signup?error=All+fields+are+required`);
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
 
     const token = await createSession(newUser[0].id);
 
-    const response = NextResponse.redirect(`${baseUrl}/dashboard`, { status: 303 });
+    const response = NextResponse.redirect(`${baseUrl}${redirectTo}`, { status: 303 });
     setSessionCookieOnResponse(response, token);
 
     return response;

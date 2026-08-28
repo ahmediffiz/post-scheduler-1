@@ -13,6 +13,7 @@ const PUBLIC_API_PREFIXES = [
   "/api/webhooks", // signed third-party webhooks (verify their own signatures)
   "/api/cron", // protected by CRON_SECRET inside the handler
   "/api/health", // health check
+  "/api/team/invite", // invite landing page needs to read invite info pre-login; handlers do their own auth
   "/api/v1", // public developer API — authenticates via Bearer API key
   "/api/integrations", // OAuth authorize/callback redirects
 ];
