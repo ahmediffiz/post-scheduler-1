@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { processScheduledPosts } from "@/lib/scheduler";
 
 /**
- * Cron endpoint to process scheduled posts. Triggered every 5 minutes by
- * the `crons` entry in vercel.json. Also callable from an external cron
- * service (e.g. cron-job.org) via ?key=, for accounts on Vercel's Hobby
- * plan where built-in cron is capped at once/day.
+ * Cron endpoint to process scheduled posts. The `crons` entry in
+ * vercel.json triggers this once/day as a fallback — Vercel's Hobby plan
+ * caps built-in cron at once per day. For real-time scheduling, point a
+ * free external cron service (e.g. cron-job.org) at this URL with ?key=
+ * every 1–5 minutes instead.
  *
  * GET /api/cron/publish
  * Auth: either the `Authorization: Bearer <CRON_SECRET>` header Vercel
