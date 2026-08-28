@@ -34,11 +34,19 @@ export default function AIChatClient() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState<number | null>(null);
+  const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  useEffect(() => {
+    fetch("/api/ai/status")
+      .then((r) => r.json())
+      .then((d) => setAiConfigured(!!d.configured))
+      .catch(() => setAiConfigured(true));
+  }, []);
 
   const sendMessage = async (text?: string) => {
     const msg = text || input.trim();
@@ -90,6 +98,13 @@ export default function AIChatClient() {
         </div>
       </div>
 
+      {aiConfigured === false && (
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-400">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          Set your OpenAI API key in Settings to enable AI features.
+        </div>
+      )}
+
       {/* Chat area */}
       <div className="flex-1 overflow-y-auto rounded-2xl border border-white/[0.06] bg-surface-light/50 p-4">
         {messages.length === 0 ? (
@@ -108,7 +123,8 @@ export default function AIChatClient() {
                 <button
                   key={action.label}
                   onClick={() => sendMessage(action.prompt)}
-                  className="flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-left text-sm text-slate-400 transition-all hover:border-primary-500/20 hover:bg-primary-500/5 hover:text-slate-300"
+                  disabled={aiConfigured === false}
+                  className="flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-left text-sm text-slate-400 transition-all hover:border-primary-500/20 hover:bg-primary-500/5 hover:text-slate-300 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <span className="text-base">{action.icon}</span>
                   <span className="line-clamp-1">{action.label}</span>
@@ -175,7 +191,7 @@ export default function AIChatClient() {
           <button
             key={tool.label}
             onClick={() => sendMessage(tool.action)}
-            disabled={loading}
+            disabled={loading || aiConfigured === false}
             className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-1.5 text-[11px] text-slate-500 transition-all hover:border-primary-500/20 hover:text-slate-300 disabled:opacity-50"
           >
             <tool.icon className="h-3 w-3" />
@@ -191,13 +207,13 @@ export default function AIChatClient() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && sendMessage()}
-          placeholder="Ask me to write a post, suggest hashtags, generate ideas..."
-          disabled={loading}
+          placeholder={aiConfigured === false ? "AI features are disabled — set OPENAI_API_KEY" : "Ask me to write a post, suggest hashtags, generate ideas..."}
+          disabled={loading || aiConfigured === false}
           className="flex-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-primary-500/40 focus:ring-1 focus:ring-primary-500/20 disabled:opacity-60"
         />
         <button
           onClick={() => sendMessage()}
-          disabled={loading || !input.trim()}
+          disabled={loading || !input.trim() || aiConfigured === false}
           className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-600 text-white shadow-lg shadow-primary-600/25 transition-all hover:bg-primary-500 disabled:opacity-40"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}

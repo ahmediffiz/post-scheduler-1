@@ -1,10 +1,16 @@
 import { db } from "@/db";
-import { posts, channels, analyticsDaily } from "@/db/schema";
+import { posts, channels } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import OverviewClient from "@/components/dashboard/OverviewClient";
 
 export const dynamic = "force-dynamic";
+
+const DAY_MS = 86400000;
+
+function dateKey(d: Date): string {
+  return d.toISOString().split("T")[0];
+}
 
 export default async function DashboardPage() {
   const user = await requireUser();
@@ -18,32 +24,49 @@ export default async function DashboardPage() {
     .select()
     .from(channels)
     .where(eq(channels.userId, user.id));
-  const analytics = await db
-    .select()
-    .from(analyticsDaily)
-    .where(eq(analyticsDaily.userId, user.id))
-    .orderBy(desc(analyticsDaily.date));
 
-  const totalFollowers = allChannels.reduce((sum, c) => sum + c.followers, 0);
   const publishedPosts = allPosts.filter((p) => p.status === "published");
-  const totalImpressions = publishedPosts.reduce((sum, p) => sum + p.impressions, 0);
-  const totalEngagement = publishedPosts.reduce((sum, p) => sum + p.likes + p.comments + p.shares, 0);
 
   const summary = {
-    totalFollowers,
-    totalImpressions,
-    totalEngagement,
+    totalPosts: allPosts.length,
     publishedCount: publishedPosts.length,
     scheduledCount: allPosts.filter((p) => p.status === "scheduled").length,
     draftCount: allPosts.filter((p) => p.status === "draft").length,
-    totalPosts: allPosts.length,
+    failedCount: allPosts.filter((p) => p.status === "failed").length,
     connectedChannels: allChannels.filter((c) => c.connected).length,
+    totalChannels: allChannels.length,
   };
+
+  // Posting activity for the last 30 days — created / published / scheduled / failed per day.
+  const to = new Date();
+  const from = new Date(to.getTime() - 29 * DAY_MS);
+  const buckets = new Map<string, { created: number; published: number; scheduled: number; failed: number }>();
+  for (let i = 0; i < 30; i++) {
+    buckets.set(dateKey(new Date(from.getTime() + i * DAY_MS)), { created: 0, published: 0, scheduled: 0, failed: 0 });
+  }
+  for (const p of allPosts) {
+    const createdKey = dateKey(p.createdAt);
+    if (buckets.has(createdKey)) buckets.get(createdKey)!.created += 1;
+    if (p.status === "published" && p.publishedAt) {
+      const key = dateKey(p.publishedAt);
+      if (buckets.has(key)) buckets.get(key)!.published += 1;
+    }
+    if (p.status === "scheduled" && p.scheduledAt) {
+      const key = dateKey(p.scheduledAt);
+      if (buckets.has(key)) buckets.get(key)!.scheduled += 1;
+    }
+    if (p.status === "failed") {
+      const key = dateKey(p.updatedAt);
+      if (buckets.has(key)) buckets.get(key)!.failed += 1;
+    }
+  }
+  const postsOverTime = Array.from(buckets.entries())
+    .map(([date, data]) => ({ date, ...data }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   const serializedPosts = allPosts.map((p) => ({
     id: p.id, content: p.content, status: p.status,
     platforms: p.platforms, mediaUrls: p.mediaUrls,
-    likes: p.likes, comments: p.comments, shares: p.shares, impressions: p.impressions,
     scheduledAt: p.scheduledAt?.toISOString() ?? null,
     publishedAt: p.publishedAt?.toISOString() ?? null,
     createdAt: p.createdAt.toISOString(),
@@ -56,20 +79,12 @@ export default async function DashboardPage() {
     createdAt: c.createdAt.toISOString(),
   }));
 
-  const serializedAnalytics = analytics.map((a) => ({
-    id: a.id, platform: a.platform,
-    followers: a.followers, impressions: a.impressions,
-    engagement: a.engagement, clicks: a.clicks,
-    date: a.date.toISOString(),
-    createdAt: a.createdAt.toISOString(),
-  }));
-
   return (
     <OverviewClient
       summary={summary}
       posts={serializedPosts}
       channels={serializedChannels}
-      analytics={serializedAnalytics}
+      postsOverTime={postsOverTime}
     />
   );
 }

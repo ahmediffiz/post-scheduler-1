@@ -1,111 +1,123 @@
 import { db } from "@/db";
-import { analyticsDaily, posts, channels } from "@/db/schema";
-import { desc, eq, gte, lte, and } from "drizzle-orm";
+import { posts, channels } from "@/db/schema";
+import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
+
+const DAY_MS = 86400000;
+
+function dateKey(d: Date): string {
+  return d.toISOString().split("T")[0];
+}
 
 export async function GET(req: NextRequest) {
   const auth = await requireApiUser(req);
   if (auth instanceof NextResponse) return auth;
 
-  const from = req.nextUrl.searchParams.get("from");
-  const to = req.nextUrl.searchParams.get("to");
-  const platform = req.nextUrl.searchParams.get("platform");
+  const fromParam = req.nextUrl.searchParams.get("from");
+  const toParam = req.nextUrl.searchParams.get("to");
+  const platformFilter = req.nextUrl.searchParams.get("platform");
 
-  // Build date filters — always scoped to the authenticated user
-  const filters = [eq(analyticsDaily.userId, auth.userId)];
-  if (from) filters.push(gte(analyticsDaily.date, new Date(from)));
-  if (to) filters.push(lte(analyticsDaily.date, new Date(to)));
-  if (platform) filters.push(eq(analyticsDaily.platform, platform));
-
-  const analytics = await db
-    .select()
-    .from(analyticsDaily)
-    .where(and(...filters))
-    .orderBy(desc(analyticsDaily.date));
+  const to = toParam ? new Date(toParam) : new Date();
+  const from = fromParam ? new Date(fromParam) : new Date(to.getTime() - 30 * DAY_MS);
 
   const allPosts = await db
     .select()
     .from(posts)
-    .where(eq(posts.userId, auth.userId))
-    .orderBy(desc(posts.impressions));
+    .where(eq(posts.userId, auth.userId));
   const allChannels = await db
     .select()
     .from(channels)
     .where(eq(channels.userId, auth.userId));
 
-  const totalFollowers = allChannels.reduce((sum, c) => sum + c.followers, 0);
-  const publishedPosts = allPosts.filter((p) => p.status === "published");
-  const totalImpressions = publishedPosts.reduce((sum, p) => sum + p.impressions, 0);
-  const totalLikes = publishedPosts.reduce((sum, p) => sum + p.likes, 0);
-  const totalComments = publishedPosts.reduce((sum, p) => sum + p.comments, 0);
-  const totalShares = publishedPosts.reduce((sum, p) => sum + p.shares, 0);
-  const totalEngagement = totalLikes + totalComments + totalShares;
-  const engagementRate = totalImpressions > 0 ? ((totalEngagement / totalImpressions) * 100) : 0;
+  const filteredPosts = platformFilter
+    ? allPosts.filter((p) => p.platforms.includes(platformFilter))
+    : allPosts;
 
-  // Best performing posts (top 10)
-  const topPosts = publishedPosts.slice(0, 10).map((p) => ({
-    id: p.id,
-    content: p.content.slice(0, 120),
-    platforms: p.platforms,
-    likes: p.likes,
-    comments: p.comments,
-    shares: p.shares,
-    impressions: p.impressions,
-    engagement: p.likes + p.comments + p.shares,
-    engagementRate: p.impressions > 0 ? ((p.likes + p.comments + p.shares) / p.impressions * 100).toFixed(1) : "0",
-    publishedAt: p.publishedAt?.toISOString() ?? null,
-  }));
+  // Posts whose relevant date (createdAt) falls inside the selected range —
+  // this is what the range/platform pickers in the UI actually control.
+  const inRange = filteredPosts.filter(
+    (p) => p.createdAt >= from && p.createdAt <= to
+  );
 
-  // Follower growth — aggregate by date
-  const followerGrowth = new Map<string, number>();
-  for (const a of analytics) {
-    const key = a.date.toISOString().split("T")[0];
-    followerGrowth.set(key, (followerGrowth.get(key) || 0) + a.followers);
+  const summary = {
+    totalPosts: inRange.length,
+    publishedCount: inRange.filter((p) => p.status === "published").length,
+    scheduledCount: inRange.filter((p) => p.status === "scheduled").length,
+    draftCount: inRange.filter((p) => p.status === "draft").length,
+    failedCount: inRange.filter((p) => p.status === "failed").length,
+    connectedChannels: allChannels.filter((c) => c.connected).length,
+    totalChannels: allChannels.length,
+  };
+
+  // Platform breakdown — count each platform a post targets, split by status.
+  const platformMap = new Map<
+    string,
+    { total: number; published: number; scheduled: number; failed: number; draft: number }
+  >();
+  for (const p of inRange) {
+    for (const platform of p.platforms) {
+      const entry = platformMap.get(platform) || { total: 0, published: 0, scheduled: 0, failed: 0, draft: 0 };
+      entry.total += 1;
+      if (p.status === "published") entry.published += 1;
+      else if (p.status === "scheduled") entry.scheduled += 1;
+      else if (p.status === "failed") entry.failed += 1;
+      else if (p.status === "draft") entry.draft += 1;
+      platformMap.set(platform, entry);
+    }
   }
 
-  // Platform breakdown
-  const platformBreakdown = new Map<string, { impressions: number; engagement: number; followers: number; clicks: number }>();
-  for (const a of analytics) {
-    const existing = platformBreakdown.get(a.platform) || { impressions: 0, engagement: 0, followers: 0, clicks: 0 };
-    existing.impressions += a.impressions;
-    existing.engagement += a.engagement;
-    existing.followers += a.followers;
-    existing.clicks += a.clicks;
-    platformBreakdown.set(a.platform, existing);
+  // Posting activity over time — bucket by day for every day in [from, to],
+  // capped so a huge custom range can't blow up the response.
+  const dayCount = Math.min(Math.max(Math.ceil((to.getTime() - from.getTime()) / DAY_MS) + 1, 1), 366);
+  const buckets = new Map<string, { created: number; published: number; scheduled: number; failed: number }>();
+  for (let i = 0; i < dayCount; i++) {
+    const key = dateKey(new Date(from.getTime() + i * DAY_MS));
+    buckets.set(key, { created: 0, published: 0, scheduled: 0, failed: 0 });
+  }
+  for (const p of filteredPosts) {
+    const createdKey = dateKey(p.createdAt);
+    if (buckets.has(createdKey)) buckets.get(createdKey)!.created += 1;
+
+    if (p.status === "published" && p.publishedAt) {
+      const key = dateKey(p.publishedAt);
+      if (buckets.has(key)) buckets.get(key)!.published += 1;
+    }
+    if (p.status === "scheduled" && p.scheduledAt) {
+      const key = dateKey(p.scheduledAt);
+      if (buckets.has(key)) buckets.get(key)!.scheduled += 1;
+    }
+    if (p.status === "failed") {
+      const key = dateKey(p.updatedAt);
+      if (buckets.has(key)) buckets.get(key)!.failed += 1;
+    }
   }
 
-  // Daily trends
-  const dailyTrends = new Map<string, { impressions: number; engagement: number; clicks: number; followers: number }>();
-  for (const a of analytics) {
-    const key = a.date.toISOString().split("T")[0];
-    const existing = dailyTrends.get(key) || { impressions: 0, engagement: 0, clicks: 0, followers: 0 };
-    existing.impressions += a.impressions;
-    existing.engagement += a.engagement;
-    existing.clicks += a.clicks;
-    existing.followers += a.followers;
-    dailyTrends.set(key, existing);
-  }
+  const postsOverTime = Array.from(buckets.entries())
+    .map(([date, data]) => ({ date, ...data }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const recentPosts = [...filteredPosts]
+    .sort((a, b) => {
+      const aDate = a.publishedAt || a.scheduledAt || a.createdAt;
+      const bDate = b.publishedAt || b.scheduledAt || b.createdAt;
+      return bDate.getTime() - aDate.getTime();
+    })
+    .slice(0, 10)
+    .map((p) => ({
+      id: p.id,
+      content: p.content.slice(0, 140),
+      platforms: p.platforms,
+      status: p.status,
+      scheduledAt: p.scheduledAt?.toISOString() ?? null,
+      publishedAt: p.publishedAt?.toISOString() ?? null,
+      createdAt: p.createdAt.toISOString(),
+    }));
 
   return NextResponse.json({
-    dailyAnalytics: analytics.map((a) => ({ ...a, date: a.date.toISOString(), createdAt: a.createdAt.toISOString() })),
-    summary: {
-      totalFollowers,
-      totalImpressions,
-      totalEngagement,
-      totalLikes,
-      totalComments,
-      totalShares,
-      engagementRate: engagementRate.toFixed(2),
-      publishedCount: publishedPosts.length,
-      scheduledCount: allPosts.filter((p) => p.status === "scheduled").length,
-      draftCount: allPosts.filter((p) => p.status === "draft").length,
-      totalPosts: allPosts.length,
-      connectedChannels: allChannels.filter((c) => c.connected).length,
-    },
-    topPosts,
-    followerGrowth: Array.from(followerGrowth.entries()).map(([date, total]) => ({ date, total })).sort((a, b) => a.date.localeCompare(b.date)),
-    platformBreakdown: Array.from(platformBreakdown.entries()).map(([platform, data]) => ({ platform, ...data })),
-    dailyTrends: Array.from(dailyTrends.entries()).map(([date, data]) => ({ date, ...data })).sort((a, b) => a.date.localeCompare(b.date)),
+    summary,
+    platformBreakdown: Array.from(platformMap.entries()).map(([platform, data]) => ({ platform, ...data })),
+    postsOverTime,
+    recentPosts,
   });
 }

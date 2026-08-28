@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import {
   Send,
@@ -44,13 +44,20 @@ interface UploadedMedia {
 
 export default function ComposeClient() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [content, setContent] = useState("");
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
   const [connectedPlatforms, setConnectedPlatforms] = useState<string[]>([]);
   const [loadingChannels, setLoadingChannels] = useState(true);
   const [platformStatus, setPlatformStatus] = useState<Record<string, boolean>>({});
-  const [scheduledAt, setScheduledAt] = useState("");
+  const [scheduledAt, setScheduledAt] = useState(() => {
+    const dateParam = searchParams.get("date");
+    if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
+      return `${dateParam}T09:00`;
+    }
+    return "";
+  });
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [showSuccess, setShowSuccess] = useState("");
@@ -64,10 +71,18 @@ export default function ComposeClient() {
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState("");
+  const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
 
   // Fetch hashtag groups on mount
   useEffect(() => {
     fetch("/api/hashtags").then(r => r.json()).then(setHashtagGroups).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/ai/status")
+      .then((r) => r.json())
+      .then((d) => setAiConfigured(!!d.configured))
+      .catch(() => setAiConfigured(true));
   }, []);
 
   // Which platforms have server-side env vars configured — drives the
@@ -419,6 +434,12 @@ export default function ComposeClient() {
               {aiLoading && <Loader2 className="h-3 w-3 animate-spin text-primary-400" />}
             </div>
 
+            {aiConfigured === false && (
+              <div className="mb-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-400">
+                Set your OpenAI API key in Settings to enable AI features.
+              </div>
+            )}
+
             {/* AI Generate from prompt */}
             <div className="mb-3 flex gap-2">
               <input
@@ -426,12 +447,13 @@ export default function ComposeClient() {
                 value={aiPrompt}
                 onChange={(e) => setAiPrompt(e.target.value)}
                 placeholder="Describe what to write about..."
-                className="flex-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs text-white outline-none placeholder:text-slate-600 focus:border-primary-500/40"
+                disabled={aiConfigured === false}
+                className="flex-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-xs text-white outline-none placeholder:text-slate-600 focus:border-primary-500/40 disabled:opacity-50"
                 onKeyDown={(e) => e.key === "Enter" && handleAiGenerate()}
               />
               <button
                 onClick={handleAiGenerate}
-                disabled={aiLoading || !aiPrompt.trim()}
+                disabled={aiLoading || !aiPrompt.trim() || aiConfigured === false}
                 className="rounded-lg bg-primary-600 px-3 py-2 text-xs font-medium text-white hover:bg-primary-500 disabled:opacity-40"
               >
                 Generate
@@ -451,7 +473,7 @@ export default function ComposeClient() {
                 <button
                   key={item.action}
                   onClick={() => handleAiEnhance(item.action)}
-                  disabled={aiLoading || !content.trim()}
+                  disabled={aiLoading || !content.trim() || aiConfigured === false}
                   className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-left text-xs text-slate-400 transition-all hover:border-primary-500/20 hover:bg-primary-500/5 hover:text-slate-300 disabled:opacity-40"
                 >
                   ✨ {item.label}
@@ -463,21 +485,21 @@ export default function ComposeClient() {
             <div className="mt-3 flex flex-wrap gap-2 border-t border-white/[0.06] pt-3">
               <button
                 onClick={handleAiHashtags}
-                disabled={aiLoading || !content.trim()}
+                disabled={aiLoading || !content.trim() || aiConfigured === false}
                 className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-1.5 text-[11px] text-slate-500 hover:border-primary-500/20 hover:text-slate-300 disabled:opacity-40"
               >
                 #️⃣ Suggest Hashtags
               </button>
               <button
                 onClick={handleAiVariants}
-                disabled={aiLoading || !content.trim() || selectedPlatforms.length < 2}
+                disabled={aiLoading || !content.trim() || selectedPlatforms.length < 2 || aiConfigured === false}
                 className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-1.5 text-[11px] text-slate-500 hover:border-primary-500/20 hover:text-slate-300 disabled:opacity-40"
               >
                 🔄 Platform Variants
               </button>
               <button
                 onClick={handleAiBestTimes}
-                disabled={aiLoading}
+                disabled={aiLoading || aiConfigured === false}
                 className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-1.5 text-[11px] text-slate-500 hover:border-primary-500/20 hover:text-slate-300 disabled:opacity-40"
               >
                 🕐 Best Post Times

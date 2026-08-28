@@ -2,15 +2,19 @@ import { db } from "@/db";
 import { posts } from "@/db/schema";
 import { eq, and, inArray, asc } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiUser } from "@/lib/auth";
 
 /**
- * GET — Fetch queued (scheduled + draft) posts, ordered by queue position
+ * GET — Fetch queued (scheduled + draft + failed) posts for the current user, ordered by queue position
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const auth = await requireApiUser(req);
+  if (auth instanceof NextResponse) return auth;
+
   const queued = await db
     .select()
     .from(posts)
-    .where(inArray(posts.status, ["scheduled", "draft"]))
+    .where(and(eq(posts.userId, auth.userId), inArray(posts.status, ["scheduled", "draft", "failed"])))
     .orderBy(asc(posts.queueOrder), asc(posts.scheduledAt));
 
   const serialized = queued.map((p) => ({
@@ -25,11 +29,14 @@ export async function GET() {
 }
 
 /**
- * PATCH — Reorder queue or bulk update posts
+ * PATCH — Reorder queue or bulk update the current user's posts
  * Body: { reorder: [{ id: number, queueOrder: number }] }
- *    or: { bulkAction: "delete" | "schedule" | "draft", ids: number[] }
+ *    or: { bulkAction: "delete" | "schedule" | "draft", ids: number[], scheduledAt?: string }
  */
 export async function PATCH(req: NextRequest) {
+  const auth = await requireApiUser(req);
+  if (auth instanceof NextResponse) return auth;
+
   const body = await req.json();
 
   // Reorder
@@ -38,7 +45,7 @@ export async function PATCH(req: NextRequest) {
       await db
         .update(posts)
         .set({ queueOrder: item.queueOrder, updatedAt: new Date() })
-        .where(eq(posts.id, item.id));
+        .where(and(eq(posts.id, item.id), eq(posts.userId, auth.userId)));
     }
     return NextResponse.json({ success: true, action: "reorder" });
   }
@@ -46,30 +53,34 @@ export async function PATCH(req: NextRequest) {
   // Bulk actions
   if (body.bulkAction && body.ids && Array.isArray(body.ids)) {
     const ids = body.ids as number[];
+    const scope = and(inArray(posts.id, ids), eq(posts.userId, auth.userId));
 
     if (body.bulkAction === "delete") {
-      for (const id of ids) {
-        await db.delete(posts).where(eq(posts.id, id));
-      }
-      return NextResponse.json({ success: true, action: "delete", count: ids.length });
+      const deleted = await db.delete(posts).where(scope).returning({ id: posts.id });
+      return NextResponse.json({ success: true, action: "delete", count: deleted.length });
     }
 
     if (body.bulkAction === "draft") {
-      for (const id of ids) {
-        await db.update(posts).set({ status: "draft", scheduledAt: null, updatedAt: new Date() }).where(eq(posts.id, id));
-      }
-      return NextResponse.json({ success: true, action: "draft", count: ids.length });
+      const updated = await db
+        .update(posts)
+        .set({ status: "draft", scheduledAt: null, updatedAt: new Date() })
+        .where(scope)
+        .returning({ id: posts.id });
+      return NextResponse.json({ success: true, action: "draft", count: updated.length });
     }
 
     if (body.bulkAction === "schedule" && body.scheduledAt) {
-      for (const id of ids) {
-        await db.update(posts).set({
+      const updated = await db
+        .update(posts)
+        .set({
           status: "scheduled",
           scheduledAt: new Date(body.scheduledAt),
+          publishError: null,
           updatedAt: new Date(),
-        }).where(eq(posts.id, id));
-      }
-      return NextResponse.json({ success: true, action: "schedule", count: ids.length });
+        })
+        .where(scope)
+        .returning({ id: posts.id });
+      return NextResponse.json({ success: true, action: "schedule", count: updated.length });
     }
   }
 

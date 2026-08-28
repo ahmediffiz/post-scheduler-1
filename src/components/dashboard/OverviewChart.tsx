@@ -7,58 +7,60 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
+  Legend,
   ResponsiveContainer,
 } from "recharts";
 
-interface AnalyticsEntry {
+interface DayActivity {
   date: string;
-  platform: string;
-  impressions: number;
-  engagement: number;
-  clicks: number;
+  created: number;
+  published: number;
+  scheduled: number;
+  failed: number;
 }
 
 export default function OverviewChart({
-  analytics,
+  postsOverTime,
 }: {
-  analytics: AnalyticsEntry[];
+  postsOverTime: DayActivity[];
 }) {
-  // Aggregate by date
-  const byDate = new Map<string, { impressions: number; engagement: number; clicks: number }>();
-  for (const a of analytics) {
-    const dateKey = new Date(a.date).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-    });
-    const existing = byDate.get(dateKey) || { impressions: 0, engagement: 0, clicks: 0 };
-    existing.impressions += a.impressions;
-    existing.engagement += a.engagement;
-    existing.clicks += a.clicks;
-    byDate.set(dateKey, existing);
-  }
+  const chartData = postsOverTime.map((d) => ({
+    ...d,
+    label: new Date(d.date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+  }));
 
-  const chartData = Array.from(byDate.entries())
-    .map(([date, data]) => ({ date, ...data }))
-    .reverse()
-    .slice(-14);
+  const isEmpty = postsOverTime.every((d) => d.created + d.published + d.scheduled + d.failed === 0);
+
+  if (isEmpty) {
+    return (
+      <div className="flex h-72 flex-col items-center justify-center text-center">
+        <p className="text-sm text-slate-500">No posting activity yet.</p>
+        <p className="mt-1 text-xs text-slate-600">Create a post to start seeing your activity here.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="h-72">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={chartData}>
           <defs>
-            <linearGradient id="impressionsGrad" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="createdGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3} />
               <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
             </linearGradient>
-            <linearGradient id="engagementGrad" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="publishedGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
               <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+            </linearGradient>
+            <linearGradient id="failedGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3} />
+              <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
           <XAxis
-            dataKey="date"
+            dataKey="label"
             tick={{ fill: "#64748b", fontSize: 11 }}
             axisLine={{ stroke: "rgba(255,255,255,0.06)" }}
             tickLine={false}
@@ -67,7 +69,8 @@ export default function OverviewChart({
             tick={{ fill: "#64748b", fontSize: 11 }}
             axisLine={false}
             tickLine={false}
-            width={40}
+            width={32}
+            allowDecimals={false}
           />
           <Tooltip
             contentStyle={{
@@ -77,25 +80,35 @@ export default function OverviewChart({
               boxShadow: "0 20px 60px rgba(0,0,0,0.4)",
             }}
             labelStyle={{ color: "#fff", fontWeight: 600, marginBottom: 4 }}
-            itemStyle={{ color: "#94a3b8", fontSize: 12 }}
+            itemStyle={{ fontSize: 12 }}
           />
+          <Legend wrapperStyle={{ fontSize: 11, color: "#94a3b8" }} />
           <Area
             type="monotone"
-            dataKey="impressions"
+            dataKey="created"
             stroke="#8b5cf6"
             strokeWidth={2}
             fillOpacity={1}
-            fill="url(#impressionsGrad)"
-            name="Impressions"
+            fill="url(#createdGrad)"
+            name="Created"
           />
           <Area
             type="monotone"
-            dataKey="engagement"
+            dataKey="published"
             stroke="#10b981"
             strokeWidth={2}
             fillOpacity={1}
-            fill="url(#engagementGrad)"
-            name="Engagement"
+            fill="url(#publishedGrad)"
+            name="Published"
+          />
+          <Area
+            type="monotone"
+            dataKey="failed"
+            stroke="#ef4444"
+            strokeWidth={2}
+            fillOpacity={1}
+            fill="url(#failedGrad)"
+            name="Failed"
           />
         </AreaChart>
       </ResponsiveContainer>

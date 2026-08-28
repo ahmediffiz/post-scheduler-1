@@ -3,29 +3,27 @@
 import Link from "next/link";
 import {
   Users,
-  Eye,
-  Heart,
   Send,
   Clock,
   FileText,
-  TrendingUp,
+  AlertTriangle,
   ArrowUpRight,
-  Share2,
+  ArrowDownRight,
   CalendarDays,
   PenSquare,
+  TrendingUp,
 } from "lucide-react";
-import PlatformIcon, { getPlatformConfig } from "./PlatformIcon";
+import PlatformIcon from "./PlatformIcon";
 import OverviewChart from "./OverviewChart";
 
 interface Summary {
-  totalFollowers: number;
-  totalImpressions: number;
-  totalEngagement: number;
+  totalPosts: number;
   publishedCount: number;
   scheduledCount: number;
   draftCount: number;
-  totalPosts: number;
+  failedCount: number;
   connectedChannels: number;
+  totalChannels: number;
 }
 
 interface Post {
@@ -35,10 +33,6 @@ interface Post {
   scheduledAt: string | null;
   publishedAt: string | null;
   platforms: string[];
-  likes: number;
-  comments: number;
-  shares: number;
-  impressions: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -53,21 +47,12 @@ interface Channel {
   createdAt: string;
 }
 
-interface AnalyticsEntry {
-  id: number;
+interface DayActivity {
   date: string;
-  platform: string;
-  followers: number;
-  impressions: number;
-  engagement: number;
-  clicks: number;
-  createdAt: string;
-}
-
-function formatNumber(n: number): string {
-  if (n >= 1000000) return (n / 1000000).toFixed(1) + "M";
-  if (n >= 1000) return (n / 1000).toFixed(1) + "K";
-  return n.toString();
+  created: number;
+  published: number;
+  scheduled: number;
+  failed: number;
 }
 
 function formatDate(dateStr: string): string {
@@ -83,50 +68,59 @@ const statusConfig: Record<string, { label: string; class: string }> = {
   published: { label: "Published", class: "bg-accent-500/15 text-accent-400" },
   scheduled: { label: "Scheduled", class: "bg-blue-500/15 text-blue-400" },
   draft: { label: "Draft", class: "bg-slate-500/15 text-slate-400" },
+  failed: { label: "Failed", class: "bg-red-500/15 text-red-400" },
 };
+
+/** Sum of a field over the last N days (excluding today) vs the N days before that. */
+function weekOverWeek(days: DayActivity[], field: "published" | "created") {
+  const last7 = days.slice(-7).reduce((s, d) => s + d[field], 0);
+  const prev7 = days.slice(-14, -7).reduce((s, d) => s + d[field], 0);
+  const delta = last7 - prev7;
+  return { last7, delta };
+}
 
 export default function OverviewClient({
   summary,
   posts,
   channels,
-  analytics,
+  postsOverTime,
 }: {
   summary: Summary;
   posts: Post[];
   channels: Channel[];
-  analytics: AnalyticsEntry[];
+  postsOverTime: DayActivity[];
 }) {
+  const publishedTrend = weekOverWeek(postsOverTime, "published");
+
   const statCards = [
     {
-      label: "Total Followers",
-      value: formatNumber(summary.totalFollowers),
+      label: "Connected Channels",
+      value: `${summary.connectedChannels}/${summary.totalChannels}`,
       icon: Users,
-      change: "+12.5%",
-      trend: "up" as const,
+      sub: summary.totalChannels === 0 ? "None connected yet" : "active channels",
       color: "from-purple-500/20 to-pink-500/20",
     },
     {
-      label: "Total Impressions",
-      value: formatNumber(summary.totalImpressions),
-      icon: Eye,
-      change: "+8.2%",
-      trend: "up" as const,
-      color: "from-blue-500/20 to-cyan-500/20",
-    },
-    {
-      label: "Engagement",
-      value: formatNumber(summary.totalEngagement),
-      icon: Heart,
-      change: "+15.3%",
-      trend: "up" as const,
+      label: "Published Posts",
+      value: summary.publishedCount.toString(),
+      icon: Send,
+      sub: `${Math.abs(publishedTrend.delta)} ${publishedTrend.delta >= 0 ? "more" : "fewer"} this week`,
+      trendUp: publishedTrend.delta >= 0,
       color: "from-emerald-500/20 to-teal-500/20",
     },
     {
       label: "Scheduled Posts",
       value: summary.scheduledCount.toString(),
       icon: Clock,
-      change: `${summary.draftCount} drafts`,
-      trend: "neutral" as const,
+      sub: `${summary.draftCount} drafts`,
+      color: "from-blue-500/20 to-cyan-500/20",
+    },
+    {
+      label: "Failed Posts",
+      value: summary.failedCount.toString(),
+      icon: AlertTriangle,
+      sub: summary.failedCount > 0 ? "needs attention" : "all clear",
+      warn: summary.failedCount > 0,
       color: "from-orange-500/20 to-amber-500/20",
     },
   ];
@@ -166,21 +160,18 @@ export default function OverviewClient({
               <div
                 className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${stat.color}`}
               >
-                <stat.icon className="h-5 w-5 text-white" />
+                <stat.icon className={`h-5 w-5 ${stat.warn ? "text-red-400" : "text-white"}`} />
               </div>
-              {stat.trend === "up" && (
-                <span className="flex items-center gap-0.5 text-xs font-medium text-accent-400">
-                  <ArrowUpRight className="h-3 w-3" />
-                  {stat.change}
+              {"trendUp" in stat && (
+                <span className={`flex items-center gap-0.5 text-xs font-medium ${stat.trendUp ? "text-accent-400" : "text-red-400"}`}>
+                  {stat.trendUp ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
                 </span>
-              )}
-              {stat.trend === "neutral" && (
-                <span className="text-xs text-slate-500">{stat.change}</span>
               )}
             </div>
             <div className="mt-4">
               <p className="text-2xl font-bold text-white">{stat.value}</p>
               <p className="mt-0.5 text-sm text-slate-500">{stat.label}</p>
+              <p className={`mt-1 text-xs ${stat.warn ? "text-red-400" : "text-slate-600"}`}>{stat.sub}</p>
             </div>
           </div>
         ))}
@@ -192,11 +183,11 @@ export default function OverviewClient({
         <div className="glow-card p-6 lg:col-span-2">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-white">
-              Performance Overview
+              Posting Activity
             </h2>
             <span className="text-xs text-slate-500">Last 30 days</span>
           </div>
-          <OverviewChart analytics={analytics} />
+          <OverviewChart postsOverTime={postsOverTime} />
         </div>
 
         {/* Connected channels */}
@@ -210,28 +201,34 @@ export default function OverviewClient({
               View All
             </Link>
           </div>
-          <div className="space-y-3">
-            {connectedChannels.map((ch) => (
-              <div
-                key={ch.id}
-                className="flex items-center gap-3 rounded-xl border border-white/[0.04] bg-white/[0.02] p-3 transition-colors hover:bg-white/[0.04]"
+          {connectedChannels.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-white/[0.08] p-4 text-center">
+              <p className="text-xs text-slate-400">No channels connected yet.</p>
+              <Link
+                href="/dashboard/channels"
+                className="mt-2 inline-block text-xs font-medium text-primary-400 hover:text-primary-300"
               >
-                <PlatformIcon platform={ch.platform} />
-                <div className="flex-1 min-w-0">
-                  <p className="truncate text-sm font-medium text-white">
-                    {ch.name}
-                  </p>
-                  <p className="truncate text-xs text-slate-500">{ch.handle}</p>
+                Connect a channel →
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {connectedChannels.map((ch) => (
+                <div
+                  key={ch.id}
+                  className="flex items-center gap-3 rounded-xl border border-white/[0.04] bg-white/[0.02] p-3 transition-colors hover:bg-white/[0.04]"
+                >
+                  <PlatformIcon platform={ch.platform} />
+                  <div className="flex-1 min-w-0">
+                    <p className="truncate text-sm font-medium text-white">
+                      {ch.name}
+                    </p>
+                    <p className="truncate text-xs text-slate-500">{ch.handle}</p>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-white">
-                    {formatNumber(ch.followers)}
-                  </p>
-                  <p className="text-[10px] text-slate-500">followers</p>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -248,67 +245,55 @@ export default function OverviewClient({
             </Link>
           </div>
 
-          <div className="space-y-3">
-            {recentPosts.map((post) => {
-              const sc = statusConfig[post.status] || statusConfig.draft;
-              return (
-                <div
-                  key={post.id}
-                  className="flex flex-col gap-3 rounded-xl border border-white/[0.04] bg-white/[0.02] p-4 transition-colors hover:bg-white/[0.04] sm:flex-row sm:items-center"
-                >
-                  {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    <p className="line-clamp-2 text-sm text-slate-300">
-                      {post.content}
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${sc.class}`}
-                      >
-                        {sc.label}
-                      </span>
-                      <div className="flex gap-1">
-                        {post.platforms.map((p) => (
-                          <PlatformIcon key={p} platform={p} size="sm" />
-                        ))}
+          {recentPosts.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-10 text-center">
+              <TrendingUp className="h-8 w-8 text-slate-600" />
+              <p className="mt-3 text-sm text-slate-500">No posts yet.</p>
+              <Link
+                href="/dashboard/compose"
+                className="mt-1 text-xs font-medium text-primary-400 hover:text-primary-300"
+              >
+                Create your first post →
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {recentPosts.map((post) => {
+                const sc = statusConfig[post.status] || statusConfig.draft;
+                return (
+                  <div
+                    key={post.id}
+                    className="flex flex-col gap-3 rounded-xl border border-white/[0.04] bg-white/[0.02] p-4 transition-colors hover:bg-white/[0.04] sm:flex-row sm:items-center"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <p className="line-clamp-2 text-sm text-slate-300">
+                        {post.content}
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${sc.class}`}
+                        >
+                          {sc.label}
+                        </span>
+                        <div className="flex gap-1">
+                          {post.platforms.map((p) => (
+                            <PlatformIcon key={p} platform={p} size="sm" />
+                          ))}
+                        </div>
+                        <span className="text-[11px] text-slate-600">
+                          {post.scheduledAt
+                            ? formatDate(post.scheduledAt)
+                            : post.createdAt
+                            ? formatDate(post.createdAt)
+                            : ""}
+                        </span>
                       </div>
-                      <span className="text-[11px] text-slate-600">
-                        {post.scheduledAt
-                          ? formatDate(post.scheduledAt)
-                          : post.createdAt
-                          ? formatDate(post.createdAt)
-                          : ""}
-                      </span>
                     </div>
                   </div>
-
-                  {/* Stats (only for published) */}
-                  {post.status === "published" && (
-                    <div className="flex gap-4 text-center sm:gap-6">
-                      <div>
-                        <p className="text-sm font-semibold text-white">
-                          {formatNumber(post.impressions)}
-                        </p>
-                        <p className="text-[10px] text-slate-500">views</p>
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-white">
-                          {formatNumber(post.likes)}
-                        </p>
-                        <p className="text-[10px] text-slate-500">likes</p>
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-white">
-                          {formatNumber(post.comments)}
-                        </p>
-                        <p className="text-[10px] text-slate-500">comments</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
@@ -343,11 +328,11 @@ export default function OverviewClient({
           className="glow-card flex items-center gap-4 p-5 transition-all hover:border-emerald-500/30"
         >
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/20 to-teal-500/20">
-            <TrendingUp className="h-6 w-6 text-emerald-400" />
+            <FileText className="h-6 w-6 text-emerald-400" />
           </div>
           <div>
             <p className="font-semibold text-white">Analytics</p>
-            <p className="text-xs text-slate-500">Track performance</p>
+            <p className="text-xs text-slate-500">Track your posting activity</p>
           </div>
         </Link>
       </div>

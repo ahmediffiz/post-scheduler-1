@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
@@ -8,6 +9,7 @@ import {
   CheckCircle2,
   FileText,
   AlertTriangle,
+  Plus,
 } from "lucide-react";
 import PlatformIcon from "./PlatformIcon";
 
@@ -18,10 +20,6 @@ interface Post {
   scheduledAt: string | null;
   publishedAt: string | null;
   platforms: string[];
-  likes: number;
-  comments: number;
-  shares: number;
-  impressions: number;
   createdAt: string;
 }
 
@@ -39,9 +37,26 @@ const statusColors: Record<string, string> = {
   failed: "border-l-red-400 bg-red-500/5",
 };
 
-export default function CalendarClient({ posts }: { posts: Post[] }) {
+function toDateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function startOfWeek(d: Date): Date {
+  const copy = new Date(d);
+  copy.setDate(copy.getDate() - copy.getDay());
+  copy.setHours(0, 0, 0, 0);
+  return copy;
+}
+
+export default function CalendarClient({ posts: initialPosts }: { posts: Post[] }) {
+  const router = useRouter();
+  const [posts, setPosts] = useState(initialPosts);
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"month" | "week">("month");
+  const [dragOverDay, setDragOverDay] = useState<string | null>(null);
+  const [rescheduling, setRescheduling] = useState<number | null>(null);
+  const [error, setError] = useState("");
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -55,48 +70,93 @@ export default function CalendarClient({ posts }: { posts: Post[] }) {
     year: "numeric",
   });
 
-  // Map posts to days
+  // Map posts to day keys (YYYY-MM-DD)
   const postsByDay = useMemo(() => {
-    const map = new Map<number, Post[]>();
+    const map = new Map<string, Post[]>();
     for (const post of posts) {
       const dateStr = post.scheduledAt || post.publishedAt || post.createdAt;
       if (!dateStr) continue;
-      const d = new Date(dateStr);
-      if (d.getMonth() === month && d.getFullYear() === year) {
-        const day = d.getDate();
-        const existing = map.get(day) || [];
-        existing.push(post);
-        map.set(day, existing);
-      }
+      const key = toDateKey(new Date(dateStr));
+      const existing = map.get(key) || [];
+      existing.push(post);
+      map.set(key, existing);
     }
     return map;
-  }, [posts, month, year]);
+  }, [posts]);
 
   const today = new Date();
-  const isToday = (day: number) =>
-    day === today.getDate() &&
-    month === today.getMonth() &&
-    year === today.getFullYear();
+  const todayKey = toDateKey(today);
 
   const navigate = (dir: number) => {
-    setCurrentDate(new Date(year, month + dir, 1));
+    if (viewMode === "month") {
+      setCurrentDate(new Date(year, month + dir, 1));
+    } else {
+      setCurrentDate(new Date(currentDate.getTime() + dir * 7 * 86400000));
+    }
     setSelectedDay(null);
   };
 
-  const calendarDays = [];
-  // Previous month padding
-  for (let i = firstDay - 1; i >= 0; i--) {
-    calendarDays.push({ day: daysInPrevMonth - i, inMonth: false });
+  const calendarDays: { day: number; inMonth: boolean; date: Date }[] = [];
+  if (viewMode === "month") {
+    for (let i = firstDay - 1; i >= 0; i--) {
+      const d = new Date(year, month, -i);
+      calendarDays.push({ day: daysInPrevMonth - i, inMonth: false, date: d });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      calendarDays.push({ day: d, inMonth: true, date: new Date(year, month, d) });
+    }
+    const remaining = 42 - calendarDays.length;
+    for (let i = 1; i <= remaining; i++) {
+      calendarDays.push({ day: i, inMonth: false, date: new Date(year, month + 1, i) });
+    }
+  } else {
+    const start = startOfWeek(currentDate);
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(start.getTime() + i * 86400000);
+      calendarDays.push({ day: d.getDate(), inMonth: true, date: d });
+    }
   }
-  // Current month days
-  for (let d = 1; d <= daysInMonth; d++) {
-    calendarDays.push({ day: d, inMonth: true });
-  }
-  // Next month padding
-  const remaining = 42 - calendarDays.length;
-  for (let i = 1; i <= remaining; i++) {
-    calendarDays.push({ day: i, inMonth: false });
-  }
+
+  const rescheduleTo = useCallback(async (postId: number, newDateKey: string) => {
+    const post = posts.find((p) => p.id === postId);
+    if (!post) return;
+    const prevDateStr = post.scheduledAt || post.publishedAt || post.createdAt;
+    const prev = new Date(prevDateStr!);
+    const [y, m, d] = newDateKey.split("-").map(Number);
+    const next = new Date(y, m - 1, d, prev.getHours(), prev.getMinutes());
+
+    if (toDateKey(prev) === newDateKey) return;
+
+    setRescheduling(postId);
+    setError("");
+    const prevPosts = posts;
+    setPosts((cur) => cur.map((p) => (p.id === postId ? { ...p, scheduledAt: next.toISOString() } : p)));
+    try {
+      const res = await fetch(`/api/posts/${postId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scheduledAt: next.toISOString() }),
+      });
+      if (!res.ok) throw new Error("Failed to reschedule");
+    } catch {
+      setPosts(prevPosts);
+      setError("Couldn't reschedule that post. Try again.");
+    } finally {
+      setRescheduling(null);
+    }
+  }, [posts]);
+
+  const handleDragStart = (e: React.DragEvent, postId: number) => {
+    e.dataTransfer.setData("text/plain", String(postId));
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleDrop = (e: React.DragEvent, dateKey: string) => {
+    e.preventDefault();
+    setDragOverDay(null);
+    const postId = Number(e.dataTransfer.getData("text/plain"));
+    if (postId) rescheduleTo(postId, dateKey);
+  };
 
   const selectedPosts = selectedDay ? postsByDay.get(selectedDay) || [] : [];
 
@@ -107,15 +167,34 @@ export default function CalendarClient({ posts }: { posts: Post[] }) {
         <div>
           <h1 className="text-2xl font-bold text-white">Calendar</h1>
           <p className="mt-1 text-sm text-slate-400">
-            View and manage your scheduled content.
+            Drag a post to reschedule it, or click a day to create one.
           </p>
         </div>
+        <div className="flex rounded-xl border border-white/[0.08] bg-white/[0.03] p-1">
+          {(["month", "week"] as const).map((v) => (
+            <button
+              key={v}
+              onClick={() => setViewMode(v)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-all ${
+                viewMode === v ? "bg-primary-600 text-white shadow" : "text-slate-400 hover:text-white"
+              }`}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {error && (
+        <div className="mb-4 rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-2 text-xs text-red-400">
+          {error}
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Calendar grid */}
         <div className="glow-card p-6 lg:col-span-2">
-          {/* Month navigation */}
+          {/* Navigation */}
           <div className="mb-6 flex items-center justify-between">
             <button
               onClick={() => navigate(-1)}
@@ -123,7 +202,11 @@ export default function CalendarClient({ posts }: { posts: Post[] }) {
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
-            <h2 className="text-lg font-semibold text-white">{monthName}</h2>
+            <h2 className="text-lg font-semibold text-white">
+              {viewMode === "month"
+                ? monthName
+                : `${calendarDays[0].date.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${calendarDays[6].date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`}
+            </h2>
             <button
               onClick={() => navigate(1)}
               className="rounded-lg p-2 text-slate-400 hover:bg-white/[0.04] hover:text-white"
@@ -147,62 +230,85 @@ export default function CalendarClient({ posts }: { posts: Post[] }) {
           {/* Days grid */}
           <div className="grid grid-cols-7 gap-1">
             {calendarDays.map((cd, idx) => {
-              const dayPosts = cd.inMonth ? postsByDay.get(cd.day) || [] : [];
+              const dateKey = toDateKey(cd.date);
+              const dayPosts = postsByDay.get(dateKey) || [];
               const hasPublished = dayPosts.some((p) => p.status === "published");
               const hasScheduled = dayPosts.some((p) => p.status === "scheduled");
               const hasDraft = dayPosts.some((p) => p.status === "draft");
               const hasFailed = dayPosts.some((p) => p.status === "failed");
+              const isDragOver = dragOverDay === dateKey;
 
               return (
-                <button
+                <div
                   key={idx}
-                  onClick={() => cd.inMonth && setSelectedDay(cd.day)}
-                  className={`relative flex min-h-[72px] flex-col items-start rounded-lg border p-1.5 text-left transition-all sm:min-h-[80px] sm:p-2 ${
-                    !cd.inMonth
+                  role="button"
+                  tabIndex={0}
+                  onDragOver={(e) => { e.preventDefault(); setDragOverDay(dateKey); }}
+                  onDragLeave={() => setDragOverDay((cur) => (cur === dateKey ? null : cur))}
+                  onDrop={(e) => handleDrop(e, dateKey)}
+                  onClick={() => {
+                    if (!cd.inMonth && viewMode === "month") return;
+                    if (dayPosts.length > 0) setSelectedDay(dateKey);
+                    else router.push(`/dashboard/compose?date=${dateKey}`);
+                  }}
+                  className={`relative flex min-h-[72px] cursor-pointer flex-col items-start rounded-lg border p-1.5 text-left transition-all sm:min-h-[80px] sm:p-2 ${
+                    !cd.inMonth && viewMode === "month"
                       ? "border-transparent text-slate-700"
-                      : selectedDay === cd.day
+                      : isDragOver
+                      ? "border-primary-500/60 bg-primary-500/15"
+                      : selectedDay === dateKey
                       ? "border-primary-500/40 bg-primary-500/10"
-                      : isToday(cd.day)
+                      : dateKey === todayKey
                       ? "border-primary-500/20 bg-primary-500/5"
                       : "border-white/[0.04] hover:border-white/[0.08] hover:bg-white/[0.02]"
                   }`}
                 >
-                  <span
-                    className={`text-xs font-medium ${
-                      !cd.inMonth
-                        ? "text-slate-700"
-                        : isToday(cd.day)
-                        ? "text-primary-400"
-                        : "text-slate-300"
-                    }`}
-                  >
-                    {cd.day}
-                  </span>
+                  <div className="flex w-full items-center justify-between">
+                    <span
+                      className={`text-xs font-medium ${
+                        !cd.inMonth && viewMode === "month"
+                          ? "text-slate-700"
+                          : dateKey === todayKey
+                          ? "text-primary-400"
+                          : "text-slate-300"
+                      }`}
+                    >
+                      {cd.day}
+                    </span>
+                    {(cd.inMonth || viewMode === "week") && dayPosts.length === 0 && (
+                      <Plus className="h-3 w-3 text-slate-700 opacity-0 transition-opacity group-hover:opacity-100" />
+                    )}
+                  </div>
 
-                  {dayPosts.length > 0 && cd.inMonth && (
-                    <div className="mt-1 flex flex-col gap-0.5 w-full">
-                      {dayPosts.slice(0, 2).map((p) => (
+                  {dayPosts.length > 0 && (cd.inMonth || viewMode === "week") && (
+                    <div className="mt-1 flex w-full flex-col gap-0.5">
+                      {dayPosts.slice(0, viewMode === "week" ? 6 : 2).map((p) => (
                         <div
                           key={p.id}
+                          draggable={p.status === "scheduled"}
+                          onDragStart={(e) => { e.stopPropagation(); handleDragStart(e, p.id); }}
+                          onClick={(e) => { e.stopPropagation(); setSelectedDay(dateKey); }}
                           className={`truncate rounded px-1 py-0.5 text-[9px] leading-tight border-l-2 ${
                             statusColors[p.status] || statusColors.draft
+                          } ${p.status === "scheduled" ? "cursor-grab active:cursor-grabbing" : ""} ${
+                            rescheduling === p.id ? "opacity-50" : ""
                           }`}
                         >
                           <span className="hidden text-slate-300 sm:inline">
-                            {p.content.slice(0, 20)}…
+                            {p.content.slice(0, viewMode === "week" ? 40 : 20)}…
                           </span>
                         </div>
                       ))}
-                      {dayPosts.length > 2 && (
+                      {dayPosts.length > (viewMode === "week" ? 6 : 2) && (
                         <span className="text-[9px] text-slate-500">
-                          +{dayPosts.length - 2} more
+                          +{dayPosts.length - (viewMode === "week" ? 6 : 2)} more
                         </span>
                       )}
                     </div>
                   )}
 
                   {/* Dots for mobile */}
-                  {dayPosts.length > 0 && cd.inMonth && (
+                  {dayPosts.length > 0 && (cd.inMonth || viewMode === "week") && (
                     <div className="mt-auto flex gap-0.5 sm:hidden">
                       {hasPublished && (
                         <span className="h-1.5 w-1.5 rounded-full bg-accent-400" />
@@ -218,13 +324,13 @@ export default function CalendarClient({ posts }: { posts: Post[] }) {
                       )}
                     </div>
                   )}
-                </button>
+                </div>
               );
             })}
           </div>
 
           {/* Legend */}
-          <div className="mt-4 flex gap-4 border-t border-white/[0.06] pt-4">
+          <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-white/[0.06] pt-4">
             <div className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-accent-400" />
               <span className="text-[11px] text-slate-500">Published</span>
@@ -241,20 +347,31 @@ export default function CalendarClient({ posts }: { posts: Post[] }) {
               <span className="h-2 w-2 rounded-full bg-red-400" />
               <span className="text-[11px] text-slate-500">Failed</span>
             </div>
+            <span className="ml-auto text-[11px] text-slate-600">Drag scheduled posts onto a new day to reschedule</span>
           </div>
         </div>
 
         {/* Sidebar - selected day details */}
         <div className="glow-card p-6">
-          <h3 className="text-base font-semibold text-white">
-            {selectedDay
-              ? `${new Date(year, month, selectedDay).toLocaleDateString("en-US", {
-                  weekday: "long",
-                  month: "long",
-                  day: "numeric",
-                })}`
-              : "Select a day"}
-          </h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-semibold text-white">
+              {selectedDay
+                ? new Date(`${selectedDay}T00:00:00`).toLocaleDateString("en-US", {
+                    weekday: "long",
+                    month: "long",
+                    day: "numeric",
+                  })
+                : "Select a day"}
+            </h3>
+            {selectedDay && (
+              <button
+                onClick={() => router.push(`/dashboard/compose?date=${selectedDay}`)}
+                className="flex items-center gap-1 rounded-lg border border-primary-500/30 bg-primary-500/10 px-2 py-1 text-[11px] font-medium text-primary-400 hover:bg-primary-500/20"
+              >
+                <Plus className="h-3 w-3" /> New
+              </button>
+            )}
+          </div>
 
           {selectedDay && selectedPosts.length === 0 && (
             <p className="mt-4 text-sm text-slate-500">
@@ -265,6 +382,7 @@ export default function CalendarClient({ posts }: { posts: Post[] }) {
           <div className="mt-4 space-y-3">
             {selectedPosts.map((post) => {
               const StatusIcon = statusIcons[post.status] || FileText;
+              const dateStr = post.scheduledAt || post.publishedAt || post.createdAt;
               return (
                 <div
                   key={post.id}
@@ -277,9 +395,9 @@ export default function CalendarClient({ posts }: { posts: Post[] }) {
                     <span className="text-xs font-medium capitalize text-slate-400">
                       {post.status}
                     </span>
-                    {post.scheduledAt && (
+                    {dateStr && (
                       <span className="ml-auto text-xs text-slate-500">
-                        {new Date(post.scheduledAt).toLocaleTimeString("en-US", {
+                        {new Date(dateStr).toLocaleTimeString("en-US", {
                           hour: "numeric",
                           minute: "2-digit",
                         })}

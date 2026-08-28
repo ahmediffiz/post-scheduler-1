@@ -16,8 +16,7 @@ export default async function CalendarPage() {
 
   const serialized = allPosts.map((p) => ({
     id: p.id, content: p.content, status: p.status,
-    platforms: p.platforms, likes: p.likes, comments: p.comments,
-    shares: p.shares, impressions: p.impressions,
+    platforms: p.platforms,
     scheduledAt: p.scheduledAt?.toISOString() ?? null,
     publishedAt: p.publishedAt?.toISOString() ?? null,
     createdAt: p.createdAt.toISOString(),

@@ -3,19 +3,23 @@ import { posts, channels } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { publishToPlatform } from "@/lib/publish";
+import { requireApiUser } from "@/lib/auth";
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireApiUser(req);
+  if (auth instanceof NextResponse) return auth;
+
   const { id } = await params;
   const postId = parseInt(id);
 
-  // Get the post
+  // Get the post — scoped to the authenticated user
   const postRows = await db
     .select()
     .from(posts)
-    .where(eq(posts.id, postId))
+    .where(and(eq(posts.id, postId), eq(posts.userId, auth.userId)))
     .limit(1);
 
   if (!postRows.length) {

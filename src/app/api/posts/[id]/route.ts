@@ -1,12 +1,16 @@
 import { db } from "@/db";
 import { posts } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiUser } from "@/lib/auth";
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireApiUser(req);
+  if (auth instanceof NextResponse) return auth;
+
   const { id } = await params;
   const body = await req.json();
   const updated = await db
@@ -20,7 +24,7 @@ export async function PATCH(
       ...(body.platforms !== undefined && { platforms: body.platforms }),
       updatedAt: new Date(),
     })
-    .where(eq(posts.id, parseInt(id)))
+    .where(and(eq(posts.id, parseInt(id)), eq(posts.userId, auth.userId)))
     .returning();
 
   if (!updated.length) {
@@ -33,7 +37,17 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireApiUser(req);
+  if (auth instanceof NextResponse) return auth;
+
   const { id } = await params;
-  await db.delete(posts).where(eq(posts.id, parseInt(id)));
+  const deleted = await db
+    .delete(posts)
+    .where(and(eq(posts.id, parseInt(id)), eq(posts.userId, auth.userId)))
+    .returning({ id: posts.id });
+
+  if (!deleted.length) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   return NextResponse.json({ success: true });
 }
