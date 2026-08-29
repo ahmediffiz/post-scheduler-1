@@ -185,8 +185,9 @@ export default function BillingClient() {
                   {isCurrent && <span className="mb-3 inline-block rounded-full bg-primary-600 px-3 py-0.5 text-[10px] font-bold text-white">Current</span>}
                   <h3 className="text-xl font-bold text-white">{p.name as string}</h3>
                   <div className="mt-2">
-                    <span className="text-3xl font-extrabold text-white">{p.priceMonthlyFormatted as string}</span>
+                    <span className="text-3xl font-extrabold text-white">{p.priceYearlyFormatted as string}</span>
                     <span className="text-sm text-slate-400">/mo</span>
+                    <p className="mt-0.5 text-xs text-slate-500">billed annually</p>
                   </div>
                   <ul className="mt-5 space-y-2">
                     {(p.features as string[]).map((f: string) => (
