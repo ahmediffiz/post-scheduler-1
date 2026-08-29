@@ -1,3 +1,7 @@
+import { db } from "@/db";
+import { posts, channels } from "@/db/schema";
+import { eq, and } from "drizzle-orm";
+import { triggerWebhooks } from "./webhooks";
 import { postTweet } from "./twitter";
 import { sendTelegramMessage } from "./telegram";
 import { postToBluesky } from "./bluesky";
@@ -85,4 +89,87 @@ export async function publishToPlatform(
     default:
       throw new Error(`${platform} integration is not available`);
   }
+}
+
+export type PlatformPublishResult = { success: boolean; externalId?: string; error?: string };
+
+/**
+ * Publishes an existing post row to each of its target platforms, updates
+ * its status/publishedIds/publishError, and fires the post.published or
+ * post.failed webhook. Shared by every path that actually publishes a post
+ * — the dashboard's "Publish now"/"Retry", the cron scheduler, evergreen
+ * automations, and the public v1 API — so they all behave and notify
+ * identically instead of each re-implementing this loop.
+ */
+export async function publishPostRecord(
+  postId: number
+): Promise<{ published: boolean; results: Record<string, PlatformPublishResult> }> {
+  const [post] = await db.select().from(posts).where(eq(posts.id, postId)).limit(1);
+  if (!post) throw new Error("Post not found");
+
+  const results: Record<string, PlatformPublishResult> = {};
+
+  for (const platform of post.platforms) {
+    try {
+      const channelRows = await db
+        .select()
+        .from(channels)
+        .where(
+          and(
+            eq(channels.platform, platform),
+            eq(channels.connected, true),
+            ...(post.userId ? [eq(channels.userId, post.userId)] : [])
+          )
+        )
+        .limit(1);
+
+      if (!channelRows.length) {
+        results[platform] = { success: false, error: `No connected ${platform} account` };
+        continue;
+      }
+
+      const externalId = await publishToPlatform(
+        platform,
+        channelRows[0].id,
+        post.content,
+        post.mediaUrls.length > 0 ? post.mediaUrls : undefined
+      );
+      results[platform] = { success: true, externalId };
+    } catch (err) {
+      results[platform] = { success: false, error: err instanceof Error ? err.message : "Unknown error" };
+    }
+  }
+
+  // A post that fails on every platform is marked "failed" (not left
+  // "scheduled" forever) so it's visible and retryable; a partial success
+  // still counts as published.
+  const anySucceeded = Object.values(results).some((r) => r.success);
+  const failureMessages = Object.values(results).filter((r) => !r.success).map((r) => r.error).join("; ");
+
+  const publishedIds: Record<string, string> = {};
+  for (const [platform, result] of Object.entries(results)) {
+    if (result.externalId) publishedIds[platform] = result.externalId;
+  }
+
+  const now = new Date();
+  await db
+    .update(posts)
+    .set({
+      status: anySucceeded ? "published" : "failed",
+      publishedAt: anySucceeded ? now : post.publishedAt,
+      publishedIds: { ...((post.publishedIds as Record<string, string>) || {}), ...publishedIds },
+      publishError: failureMessages || null,
+      updatedAt: now,
+    })
+    .where(eq(posts.id, postId));
+
+  if (post.userId) {
+    await triggerWebhooks(
+      anySucceeded ? "post.published" : "post.failed",
+      { id: post.id, content: post.content, status: anySucceeded ? "published" : "failed", platforms: post.platforms, results },
+      post.userId
+    ).catch(() => {});
+  }
+
+  return { published: anySucceeded, results };
 }

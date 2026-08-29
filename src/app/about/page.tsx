@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays, Sparkles, Users, Globe, BarChart3, Zap, ArrowRight } from "lucide-react";
+import { getPublicStats } from "@/lib/stats";
 
 export const metadata: Metadata = {
   title: "About – Scheduliz",
-  description: "Learn about Scheduliz — the AI-powered social media scheduling platform trusted by 50,000+ creators and teams.",
+  description: "Learn about Scheduliz — the AI-powered social media scheduling platform for creators and teams.",
 };
+
+// Pulls real user/post counts from the database — revalidate periodically
+// instead of freezing them at build time.
+export const revalidate = 300;
 
 const values = [
   { icon: Sparkles, title: "AI-First", description: "We integrate cutting-edge AI into every workflow — from content creation to analytics — so you can produce better content in less time." },
@@ -16,7 +21,8 @@ const values = [
   { icon: CalendarDays, title: "Visual Planning", description: "A beautiful drag-and-drop calendar, post queue, and content previews let you see your entire strategy at a glance." },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const { platformCount, userCount, publishedCount } = await getPublicStats();
   return (
     <div className="min-h-screen bg-surface">
       {/* Header */}
@@ -82,12 +88,11 @@ export default function AboutPage() {
         </div>
 
         {/* Stats */}
-        <div className="mt-20 grid grid-cols-2 gap-6 sm:grid-cols-4">
+        <div className="mt-20 grid grid-cols-3 gap-6">
           {[
-            { value: "50K+", label: "Users" },
-            { value: "14+", label: "Platforms" },
-            { value: "10M+", label: "Posts Scheduled" },
-            { value: "99.9%", label: "Uptime" },
+            { value: userCount.toLocaleString(), label: "Users" },
+            { value: `${platformCount}+`, label: "Platforms" },
+            { value: publishedCount.toLocaleString(), label: "Posts Published" },
           ].map((s) => (
             <div key={s.label} className="rounded-2xl border border-white/[0.08] bg-surface-card/60 p-6 text-center">
               <p className="text-3xl font-extrabold text-white">{s.value}</p>
@@ -99,7 +104,7 @@ export default function AboutPage() {
         {/* CTA */}
         <div className="mt-20 text-center">
           <h2 className="text-2xl font-bold text-white">Ready to get started?</h2>
-          <p className="mt-3 text-slate-400">Join thousands of creators who schedule smarter with Scheduliz.</p>
+          <p className="mt-3 text-slate-400">Join the creators who schedule smarter with Scheduliz.</p>
           <Link href="/signup" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary-600 px-8 py-3 text-sm font-semibold text-white shadow-lg shadow-primary-600/25 hover:bg-primary-500">
             Start Free Trial <ArrowRight className="h-4 w-4" />
           </Link>

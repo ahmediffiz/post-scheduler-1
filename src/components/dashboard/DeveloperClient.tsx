@@ -18,7 +18,9 @@ export default function DeveloperClient() {
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [hooks, setHooks] = useState<WebhookItem[]>([]);
   const [success, setSuccess] = useState("");
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
   // Forms
   const [keyName, setKeyName] = useState("");
@@ -28,12 +30,18 @@ export default function DeveloperClient() {
   const [newSecret, setNewSecret] = useState("");
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    fetch("/api/developer/keys").then(r => r.json()).then(setKeys).catch(() => {});
-    fetch("/api/developer/webhooks").then(r => r.json()).then(setHooks).catch(() => {});
-  }, []);
-
   const flash = (msg: string) => { setSuccess(msg); setTimeout(() => setSuccess(""), 3000); };
+  const flashError = (msg: string) => { setError(msg); setTimeout(() => setError(""), 4000); };
+
+  useEffect(() => {
+    Promise.all([
+      fetch("/api/developer/keys").then(r => { if (!r.ok) throw new Error(); return r.json(); }),
+      fetch("/api/developer/webhooks").then(r => { if (!r.ok) throw new Error(); return r.json(); }),
+    ])
+      .then(([k, h]) => { setKeys(k); setHooks(h); })
+      .catch(() => flashError("Failed to load developer settings. Please refresh."))
+      .finally(() => setInitialLoading(false));
+  }, []);
 
   const copyText = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -44,46 +52,60 @@ export default function DeveloperClient() {
   const createKey = async () => {
     if (!keyName) return;
     setLoading(true);
-    const res = await fetch("/api/developer/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: keyName }) });
-    if (res.ok) {
+    try {
+      const res = await fetch("/api/developer/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: keyName }) });
       const data = await res.json();
+      if (!res.ok) { flashError(data.error || "Failed to create API key."); return; }
       setNewKey(data.key);
       setKeys(p => [{ id: data.id, name: data.name, keyPrefix: data.keyPrefix, scopes: data.scopes, lastUsedAt: null, revoked: false, createdAt: new Date().toISOString() }, ...p]);
       setKeyName("");
       flash("API key created! Copy it now — it won't be shown again.");
+    } catch {
+      flashError("Failed to create API key. Please try again.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const revokeKey = async (id: number) => {
-    await fetch(`/api/developer/keys/${id}`, { method: "DELETE" });
+    const prev = keys;
     setKeys(p => p.map(k => k.id === id ? { ...k, revoked: true } : k));
+    const res = await fetch(`/api/developer/keys/${id}`, { method: "DELETE" });
+    if (!res.ok) { setKeys(prev); flashError("Failed to revoke API key."); return; }
     flash("API key revoked.");
   };
 
   const createHook = async () => {
     if (!hookUrl) return;
     setLoading(true);
-    const res = await fetch("/api/developer/webhooks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: hookUrl, events: hookEvents }) });
-    if (res.ok) {
+    try {
+      const res = await fetch("/api/developer/webhooks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: hookUrl, events: hookEvents }) });
       const data = await res.json();
+      if (!res.ok) { flashError(data.error || "Failed to create webhook."); return; }
       setNewSecret(data.secret);
       setHooks(p => [{ ...data, lastTriggeredAt: null }, ...p]);
       setHookUrl("");
       setHookEvents(["post.published"]);
       flash("Webhook created! Copy the signing secret.");
+    } catch {
+      flashError("Failed to create webhook. Please try again.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const toggleHook = async (id: number, enabled: boolean) => {
-    await fetch(`/api/developer/webhooks/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: !enabled }) });
+    const prev = hooks;
     setHooks(p => p.map(h => h.id === id ? { ...h, enabled: !enabled } : h));
+    const res = await fetch(`/api/developer/webhooks/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: !enabled }) });
+    if (!res.ok) { setHooks(prev); flashError("Failed to update webhook."); }
   };
 
   const deleteHook = async (id: number) => {
-    await fetch(`/api/developer/webhooks/${id}`, { method: "DELETE" });
+    const prev = hooks;
     setHooks(p => p.filter(h => h.id !== id));
+    const res = await fetch(`/api/developer/webhooks/${id}`, { method: "DELETE" });
+    if (!res.ok) { setHooks(prev); flashError("Failed to delete webhook."); }
   };
 
   const toggleEvent = (event: string) => {
@@ -102,6 +124,11 @@ export default function DeveloperClient() {
       {success && (
         <div className="fixed top-20 right-6 z-50 flex items-center gap-2 rounded-xl border border-accent-500/30 bg-accent-500/10 px-4 py-3 text-sm font-medium text-accent-400 shadow-lg backdrop-blur-xl">
           <Check className="h-4 w-4" /> {success}
+        </div>
+      )}
+      {error && (
+        <div className="fixed top-20 right-6 z-50 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-400 shadow-lg backdrop-blur-xl">
+          <AlertCircle className="h-4 w-4" /> {error}
         </div>
       )}
 
@@ -147,7 +174,8 @@ export default function DeveloperClient() {
             </div>
           )}
 
-          {keys.map(k => (
+          {initialLoading && <div className="flex items-center gap-2 py-8 justify-center text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading...</div>}
+          {!initialLoading && keys.map(k => (
             <div key={k.id} className={`glow-card flex items-center gap-4 p-5 ${k.revoked ? "opacity-50" : ""}`}>
               <Key className="h-5 w-5 shrink-0 text-primary-400" />
               <div className="flex-1 min-w-0">
@@ -162,7 +190,7 @@ export default function DeveloperClient() {
               )}
             </div>
           ))}
-          {keys.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No API keys. Create one to get started.</p>}
+          {!initialLoading && keys.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No API keys. Create one to get started.</p>}
         </div>
       )}
 
@@ -191,7 +219,8 @@ export default function DeveloperClient() {
             </div>
           )}
 
-          {hooks.map(h => (
+          {initialLoading && <div className="flex items-center gap-2 py-8 justify-center text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading...</div>}
+          {!initialLoading && hooks.map(h => (
             <div key={h.id} className="glow-card flex items-center gap-4 p-5">
               <Webhook className={`h-5 w-5 shrink-0 ${h.enabled ? "text-accent-400" : "text-slate-600"}`} />
               <div className="flex-1 min-w-0">
@@ -204,7 +233,7 @@ export default function DeveloperClient() {
               <button onClick={() => deleteHook(h.id)} className="text-red-400 hover:text-red-300"><Trash2 className="h-4 w-4" /></button>
             </div>
           ))}
-          {hooks.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No webhooks configured.</p>}
+          {!initialLoading && hooks.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No webhooks configured.</p>}
         </div>
       )}
 
@@ -221,7 +250,7 @@ export default function DeveloperClient() {
           </div>
           {[
             { method: "GET", path: "/api/v1/posts", desc: "List all posts. Query: ?limit=20&status=draft" },
-            { method: "POST", path: "/api/v1/posts", desc: 'Create a post. Body: {"content": "...", "platforms": ["twitter"], "scheduledAt": "ISO8601"}' },
+            { method: "POST", path: "/api/v1/posts", desc: 'Create a post, optionally publishing it immediately. Body: {"content": "...", "platforms": ["twitter"], "scheduledAt": "ISO8601", "publish": true}' },
             { method: "GET", path: "/api/v1/posts/:id", desc: "Get a single post by ID" },
             { method: "PATCH", path: "/api/v1/posts/:id", desc: "Update a post. Body: any subset of post fields" },
             { method: "DELETE", path: "/api/v1/posts/:id", desc: "Delete a post" },

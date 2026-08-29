@@ -4,17 +4,20 @@ import { desc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateApiKey, hasScope } from "@/lib/api-auth";
 import { triggerWebhooks } from "@/lib/webhooks";
+import { publishPostRecord } from "@/lib/publish";
+import { getAccountOwnerId } from "@/lib/team";
 
 /** Public API: List posts */
 export async function GET(req: NextRequest) {
   const auth = await authenticateApiKey(req);
   if (!auth) return NextResponse.json({ error: "Invalid API key" }, { status: 401 });
   if (!hasScope(auth.scopes, "posts:read")) return NextResponse.json({ error: "Missing scope: posts:read" }, { status: 403 });
+  const ownerId = await getAccountOwnerId(auth.userId);
 
   const limit = parseInt(req.nextUrl.searchParams.get("limit") || "20");
   const status = req.nextUrl.searchParams.get("status");
 
-  let query = db.select().from(posts).where(eq(posts.userId, auth.userId)).orderBy(desc(posts.createdAt)).limit(Math.min(limit, 100)).$dynamic();
+  let query = db.select().from(posts).where(eq(posts.userId, ownerId)).orderBy(desc(posts.createdAt)).limit(Math.min(limit, 100)).$dynamic();
   if (status) query = query.where(eq(posts.status, status));
 
   const results = await query;
@@ -30,28 +33,44 @@ export async function GET(req: NextRequest) {
   });
 }
 
-/** Public API: Create a post */
+/** Public API: Create a post, optionally publishing it immediately (body.publish: true) */
 export async function POST(req: NextRequest) {
   const auth = await authenticateApiKey(req);
   if (!auth) return NextResponse.json({ error: "Invalid API key" }, { status: 401 });
   if (!hasScope(auth.scopes, "posts:write")) return NextResponse.json({ error: "Missing scope: posts:write" }, { status: 403 });
+  const ownerId = await getAccountOwnerId(auth.userId);
 
   const body = await req.json();
   if (!body.content?.trim()) return NextResponse.json({ error: "content is required" }, { status: 400 });
 
+  const shouldPublishNow = body.publish === true;
+
   const [post] = await db.insert(posts).values({
-    userId: auth.userId,
+    userId: ownerId,
     content: body.content,
-    status: body.scheduledAt ? "scheduled" : (body.status || "draft"),
+    status: shouldPublishNow ? "scheduled" : (body.scheduledAt ? "scheduled" : (body.status || "draft")),
     platforms: body.platforms || ["twitter"],
     scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : null,
     mediaUrls: body.mediaUrls || [],
   }).returning();
 
-  // Trigger webhook
   await triggerWebhooks("post.created", {
     id: post.id, content: post.content, status: post.status, platforms: post.platforms,
-  }, auth.userId);
+  }, ownerId);
+
+  if (shouldPublishNow) {
+    const { published, results } = await publishPostRecord(post.id);
+    const [updated] = await db.select().from(posts).where(eq(posts.id, post.id)).limit(1);
+    return NextResponse.json({
+      data: {
+        id: updated.id, content: updated.content, status: updated.status,
+        platforms: updated.platforms, publishedAt: updated.publishedAt?.toISOString() ?? null,
+        createdAt: updated.createdAt.toISOString(),
+      },
+      published,
+      results,
+    }, { status: 201 });
+  }
 
   return NextResponse.json({
     data: {

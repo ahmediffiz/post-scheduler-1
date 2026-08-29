@@ -8,15 +8,16 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import DashboardPreview from "@/components/mockups/DashboardPreview";
+import { getPublicStats } from "@/lib/stats";
 
-const stats = [
-  { value: "14+", label: "Platforms" },
-  { value: "50K+", label: "Users" },
-  { value: "10M+", label: "Posts Scheduled" },
-  { value: "99.9%", label: "Uptime" },
-];
+export default async function Hero() {
+  const { platformCount, userCount, publishedCount } = await getPublicStats();
+  const stats = [
+    { value: `${platformCount}+`, label: "Platforms" },
+    { value: userCount.toLocaleString(), label: "Users" },
+    { value: publishedCount.toLocaleString(), label: "Posts Published" },
+  ];
 
-export default function Hero() {
   return (
     <section className="relative overflow-hidden pt-32 pb-20">
       {/* Background effects */}
@@ -76,7 +77,7 @@ export default function Hero() {
         </p>
 
         {/* Stats */}
-        <div className="mx-auto mt-16 grid max-w-3xl grid-cols-2 gap-6 sm:grid-cols-4">
+        <div className="mx-auto mt-16 grid max-w-2xl grid-cols-3 gap-6">
           {stats.map((s) => (
             <div key={s.label} className="text-center">
               <div className="text-3xl font-extrabold text-white">{s.value}</div>

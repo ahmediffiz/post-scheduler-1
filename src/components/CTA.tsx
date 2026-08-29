@@ -19,7 +19,7 @@ export default function CTA() {
               <span className="gradient-text">social media?</span>
             </h2>
             <p className="mx-auto mt-6 max-w-xl text-lg text-slate-300">
-              Join 50,000+ creators, marketers, and agencies who use Scheduliz to
+              Join the creators, marketers, and agencies who use Scheduliz to
               grow their social media presence on autopilot.
             </p>
 
