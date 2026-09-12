@@ -1,16 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays, Sparkles, Users, Globe, BarChart3, Zap, ArrowRight } from "lucide-react";
-import { getPublicStats } from "@/lib/stats";
+import { LANDING_STATS } from "@/lib/landing-stats";
 
 export const metadata: Metadata = {
   title: "About – Scheduliz",
   description: "Learn about Scheduliz — the AI-powered social media scheduling platform for creators and teams.",
 };
-
-// Pulls real user/post counts from the database — revalidate periodically
-// instead of freezing them at build time.
-export const revalidate = 300;
 
 const values = [
   { icon: Sparkles, title: "AI-First", description: "We integrate cutting-edge AI into every workflow — from content creation to analytics — so you can produce better content in less time." },
@@ -21,8 +17,7 @@ const values = [
   { icon: CalendarDays, title: "Visual Planning", description: "A beautiful drag-and-drop calendar, post queue, and content previews let you see your entire strategy at a glance." },
 ];
 
-export default async function AboutPage() {
-  const { platformCount, userCount, publishedCount } = await getPublicStats();
+export default function AboutPage() {
   return (
     <div className="min-h-screen bg-surface">
       {/* Header */}
@@ -90,9 +85,9 @@ export default async function AboutPage() {
         {/* Stats */}
         <div className="mt-20 grid grid-cols-3 gap-6">
           {[
-            { value: userCount.toLocaleString(), label: "Users" },
-            { value: `${platformCount}+`, label: "Platforms" },
-            { value: publishedCount.toLocaleString(), label: "Posts Published" },
+            { value: `${LANDING_STATS.platforms}+`, label: "Platforms" },
+            { value: LANDING_STATS.users, label: "Users" },
+            { value: LANDING_STATS.postsPublished, label: "Posts Published" },
           ].map((s) => (
             <div key={s.label} className="rounded-2xl border border-white/[0.08] bg-surface-card/60 p-6 text-center">
               <p className="text-3xl font-extrabold text-white">{s.value}</p>

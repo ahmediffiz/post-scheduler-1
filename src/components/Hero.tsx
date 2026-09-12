@@ -8,14 +8,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import DashboardPreview from "@/components/mockups/DashboardPreview";
-import { getPublicStats } from "@/lib/stats";
+import { LANDING_STATS } from "@/lib/landing-stats";
 
-export default async function Hero() {
-  const { platformCount, userCount, publishedCount } = await getPublicStats();
+export default function Hero() {
   const stats = [
-    { value: `${platformCount}+`, label: "Platforms" },
-    { value: userCount.toLocaleString(), label: "Users" },
-    { value: publishedCount.toLocaleString(), label: "Posts Published" },
+    { value: `${LANDING_STATS.platforms}+`, label: "Platforms" },
+    { value: LANDING_STATS.users, label: "Users" },
+    { value: LANDING_STATS.postsPublished, label: "Posts Published" },
   ];
 
   return (

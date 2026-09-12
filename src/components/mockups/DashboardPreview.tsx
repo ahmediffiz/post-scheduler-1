@@ -3,8 +3,7 @@ import {
   Bell,
   ChevronDown,
   Users,
-  Eye,
-  Heart,
+  AlertTriangle,
   Clock,
   ArrowUpRight,
   Sparkles,
@@ -112,17 +111,17 @@ function MiniAreaChart() {
 
 function OverviewContent() {
   const stats = [
-    { icon: Users, label: "Followers", value: "48.2K", change: "+12.5%", color: "from-purple-500/30 to-pink-500/30" },
-    { icon: Eye, label: "Impressions", value: "1.2M", change: "+8.2%", color: "from-blue-500/30 to-cyan-500/30" },
-    { icon: Heart, label: "Engagement", value: "86.4K", change: "+15.3%", color: "from-emerald-500/30 to-teal-500/30" },
-    { icon: Clock, label: "Scheduled", value: "34", change: "+4 new", color: "from-orange-500/30 to-amber-500/30" },
+    { icon: Users, label: "Connected Channels", value: "4/6", change: "+1 new", color: "from-purple-500/30 to-pink-500/30" },
+    { icon: Send, label: "Published Posts", value: "128", change: "+18", color: "from-emerald-500/30 to-teal-500/30" },
+    { icon: Clock, label: "Scheduled Posts", value: "12", change: "+4 new", color: "from-blue-500/30 to-cyan-500/30" },
+    { icon: AlertTriangle, label: "Failed Posts", value: "0", change: "all clear", color: "from-orange-500/30 to-amber-500/30" },
   ];
 
   const channels = [
-    { p: "twitter", pct: 78 },
-    { p: "instagram", pct: 92 },
-    { p: "linkedin", pct: 55 },
-    { p: "tiktok", pct: 64 },
+    { p: "twitter", name: "@scheduliz" },
+    { p: "instagram", name: "@scheduliz.app" },
+    { p: "linkedin", name: "Scheduliz" },
+    { p: "tiktok", name: "@scheduliz" },
   ];
 
   return (
@@ -141,22 +140,17 @@ function OverviewContent() {
       <div className="mt-3 grid gap-2 lg:grid-cols-3">
         <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3 lg:col-span-2">
           <p className="mb-1 text-[10px] font-medium text-slate-400">
-            Performance — last 30 days
+            Posting Activity — last 30 days
           </p>
           <MiniAreaChart />
         </div>
         <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
           <p className="mb-2 text-[10px] font-medium text-slate-400">Channels</p>
           <div className="space-y-1.5">
-            {channels.map(({ p, pct }) => (
-              <div key={p} className="flex items-center gap-2">
+            {channels.map(({ p, name }) => (
+              <div key={p} className="flex items-center gap-1.5">
                 <PlatformIcon platform={p} size="sm" />
-                <div className="h-1.5 flex-1 rounded-full bg-white/[0.04]">
-                  <div
-                    className="h-1.5 rounded-full bg-primary-500/70"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
+                <span className="truncate text-[9px] text-slate-300">{name}</span>
               </div>
             ))}
           </div>
@@ -173,12 +167,20 @@ function OverviewContent() {
 function SchedulingContent() {
   const cells = Array.from({ length: 28 }, (_, i) => i + 1);
   const postDays = new Set([3, 7, 8, 12, 15, 19, 22, 26]);
+  const weekdays = ["S", "M", "T", "W", "T", "F", "S"];
 
   return (
     <div className="p-3 sm:p-4">
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-xs font-semibold text-white sm:text-sm">Content Calendar</p>
+        <p className="text-xs font-semibold text-white sm:text-sm">Calendar</p>
         <span className="hidden text-[10px] text-slate-500 sm:inline">June 2026</span>
+      </div>
+      <div className="mb-1 grid grid-cols-7 gap-1">
+        {weekdays.map((d, i) => (
+          <div key={i} className="text-center text-[8px] font-medium text-slate-500">
+            {d}
+          </div>
+        ))}
       </div>
       <div className="grid grid-cols-7 gap-1">
         {cells.map((day) => {

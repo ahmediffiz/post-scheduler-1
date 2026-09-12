@@ -9,10 +9,6 @@ import FAQ from "@/components/FAQ";
 import CTA from "@/components/CTA";
 import Footer from "@/components/Footer";
 
-// Hero and the about page pull real user/post counts from the database —
-// revalidate periodically instead of freezing them at build time.
-export const revalidate = 300;
-
 export default function HomePage() {
   return (
     <>
