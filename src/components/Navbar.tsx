@@ -24,15 +24,18 @@ export default function Navbar() {
     <header className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-surface/80 backdrop-blur-xl">
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
         {/* Logo */}
-        <a href="#" className="flex shrink-0 items-center">
+        <a href="#" className="flex shrink-0 items-center gap-2.5">
           <Image
-            src="/logo.png"
-            alt="Scheduliz"
-            width={160}
+            src="/logo-icon.png"
+            alt=""
+            width={40}
             height={40}
-            className="h-8 w-auto sm:h-9"
+            className="h-8 w-8 rounded-[10px] sm:h-9 sm:w-9"
             priority
           />
+          <span className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+            Scheduliz
+          </span>
         </a>
 
         {/* Desktop nav */}
