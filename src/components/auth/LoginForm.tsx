@@ -1,8 +1,9 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { GoogleIcon, FacebookIcon, XTwitterIcon } from "@/components/icons/SocialIcons";
 
 const socialProviders = [
@@ -35,9 +36,14 @@ export default function LoginForm() {
         </div>
         <div className="relative z-10 p-12">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 shadow-lg shadow-primary-600/30">
-              <CalendarDays className="h-5 w-5 text-white" />
-            </div>
+            <Image
+              src="/logo-icon.png"
+              alt=""
+              width={40}
+              height={40}
+              className="h-10 w-10 rounded-[11px]"
+              priority
+            />
             <span className="text-2xl font-bold text-white">Scheduliz</span>
           </Link>
         </div>
@@ -76,9 +82,13 @@ export default function LoginForm() {
         <div className="w-full max-w-md">
           <div className="mb-8 lg:hidden">
             <Link href="/" className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-600 shadow-lg shadow-primary-600/30">
-                <CalendarDays className="h-5 w-5 text-white" />
-              </div>
+              <Image
+                src="/logo-icon.png"
+                alt=""
+                width={36}
+                height={36}
+                className="h-9 w-9 rounded-[10px]"
+              />
               <span className="text-xl font-bold text-white">Scheduliz</span>
             </Link>
           </div>

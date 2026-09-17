@@ -1,4 +1,4 @@
-import { CalendarDays } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   XTwitterIcon,
@@ -59,9 +59,13 @@ export default function Footer() {
           {/* Brand column */}
           <div className="lg:col-span-2">
             <Link href="/" className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-600 shadow-lg shadow-primary-600/30">
-                <CalendarDays className="h-5 w-5 text-white" />
-              </div>
+              <Image
+                src="/logo-icon.png"
+                alt=""
+                width={36}
+                height={36}
+                className="h-9 w-9 rounded-[10px]"
+              />
               <span className="text-xl font-bold text-white">Scheduliz</span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-500">

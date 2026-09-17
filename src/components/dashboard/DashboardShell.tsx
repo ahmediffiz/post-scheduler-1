@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -99,9 +100,14 @@ export default function DashboardShell({
         {/* Logo */}
         <div className="flex h-16 items-center justify-between border-b border-white/[0.06] px-6">
           <Link href="/dashboard" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600 shadow-lg shadow-primary-600/30">
-              <CalendarDays className="h-4 w-4 text-white" />
-            </div>
+            <Image
+              src="/logo-icon.png"
+              alt=""
+              width={32}
+              height={32}
+              className="h-8 w-8 rounded-[9px]"
+              priority
+            />
             <span className="text-lg font-bold text-white">Scheduliz</span>
           </Link>
           <button

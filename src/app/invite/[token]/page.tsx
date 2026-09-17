@@ -1,5 +1,5 @@
+import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays } from "lucide-react";
 import { db } from "@/db";
 import { teamInvites, workspaces } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -27,9 +27,13 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     <div className="flex min-h-screen items-center justify-center bg-surface px-6 py-12">
       <div className="w-full max-w-md text-center">
         <Link href="/" className="mb-8 inline-flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 shadow-lg shadow-primary-600/30">
-            <CalendarDays className="h-5 w-5 text-white" />
-          </div>
+          <Image
+            src="/logo-icon.png"
+            alt=""
+            width={40}
+            height={40}
+            className="h-10 w-10 rounded-[11px]"
+          />
           <span className="text-2xl font-bold text-white">Scheduliz</span>
         </Link>
 

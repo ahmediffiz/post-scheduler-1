@@ -8,14 +8,17 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import DashboardPreview from "@/components/mockups/DashboardPreview";
-import { LANDING_STATS } from "@/lib/landing-stats";
+
+// Capability-based stats — real user/post counts are still too low to be a
+// meaningful marketing signal. Swap back to live counts (see @/lib/stats)
+// once there's real traction to show.
+const stats = [
+  { value: "14+", label: "Platforms" },
+  { value: "AI-Powered", label: "Content Creation" },
+  { value: "24/7", label: "Automated Scheduling" },
+];
 
 export default function Hero() {
-  const stats = [
-    { value: `${LANDING_STATS.platforms}+`, label: "Platforms" },
-    { value: LANDING_STATS.users, label: "Users" },
-    { value: LANDING_STATS.postsPublished, label: "Posts Published" },
-  ];
 
   return (
     <section className="relative overflow-hidden pt-32 pb-20">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { CalendarDays, Sparkles, Users, Globe, BarChart3, Zap, ArrowRight } from "lucide-react";
-import { LANDING_STATS } from "@/lib/landing-stats";
 
 export const metadata: Metadata = {
   title: "About – Scheduliz",
@@ -17,6 +17,15 @@ const values = [
   { icon: CalendarDays, title: "Visual Planning", description: "A beautiful drag-and-drop calendar, post queue, and content previews let you see your entire strategy at a glance." },
 ];
 
+// Capability-based stats — real user/post counts are still too low to be a
+// meaningful marketing signal. Swap back to live counts (see @/lib/stats)
+// once there's real traction to show.
+const stats = [
+  { value: "14+", label: "Platforms" },
+  { value: "AI-Powered", label: "Content Creation" },
+  { value: "24/7", label: "Automated Scheduling" },
+];
+
 export default function AboutPage() {
   return (
     <div className="min-h-screen bg-surface">
@@ -24,9 +33,13 @@ export default function AboutPage() {
       <header className="border-b border-white/[0.06] bg-surface/80 backdrop-blur-xl">
         <nav className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-600 shadow-lg shadow-primary-600/30">
-              <CalendarDays className="h-5 w-5 text-white" />
-            </div>
+            <Image
+              src="/logo-icon.png"
+              alt=""
+              width={36}
+              height={36}
+              className="h-9 w-9 rounded-[10px]"
+            />
             <span className="text-xl font-bold text-white">Scheduliz</span>
           </Link>
           <Link href="/" className="text-sm text-slate-400 hover:text-white">← Back to Home</Link>
@@ -84,11 +97,7 @@ export default function AboutPage() {
 
         {/* Stats */}
         <div className="mt-20 grid grid-cols-3 gap-6">
-          {[
-            { value: `${LANDING_STATS.platforms}+`, label: "Platforms" },
-            { value: LANDING_STATS.users, label: "Users" },
-            { value: LANDING_STATS.postsPublished, label: "Posts Published" },
-          ].map((s) => (
+          {stats.map((s) => (
             <div key={s.label} className="rounded-2xl border border-white/[0.08] bg-surface-card/60 p-6 text-center">
               <p className="text-3xl font-extrabold text-white">{s.value}</p>
               <p className="mt-1 text-sm text-slate-500">{s.label}</p>

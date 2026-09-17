@@ -1,3 +1,4 @@
+import Image from "next/image";
 import {
   LayoutDashboard,
   CalendarDays,
@@ -49,9 +50,13 @@ export default function MockSidebar({
   return (
     <aside className="flex w-12 shrink-0 flex-col border-r border-white/[0.06] bg-surface-light sm:w-40">
       <div className="flex h-10 items-center justify-center gap-2 border-b border-white/[0.06] sm:justify-start sm:px-3">
-        <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary-600">
-          <CalendarDays className="h-3 w-3 text-white" />
-        </div>
+        <Image
+          src="/logo-icon.png"
+          alt=""
+          width={20}
+          height={20}
+          className="h-5 w-5 shrink-0 rounded-[6px]"
+        />
         <span className="hidden text-xs font-bold text-white sm:inline">
           Scheduliz
         </span>

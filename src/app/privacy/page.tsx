@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Privacy Policy – Scheduliz",
@@ -93,9 +93,13 @@ export default function PrivacyPage() {
       <header className="border-b border-white/[0.06] bg-surface/80 backdrop-blur-xl">
         <nav className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-600 shadow-lg shadow-primary-600/30">
-              <CalendarDays className="h-5 w-5 text-white" />
-            </div>
+            <Image
+              src="/logo-icon.png"
+              alt=""
+              width={36}
+              height={36}
+              className="h-9 w-9 rounded-[10px]"
+            />
             <span className="text-xl font-bold text-white">Scheduliz</span>
           </Link>
           <Link href="/" className="text-sm text-slate-400 hover:text-white">← Back to Home</Link>
