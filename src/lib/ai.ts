@@ -1,8 +1,8 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { PLATFORM_LIMITS } from "./platforms";
 
 /** Gemini text model used for all AI features */
-export const GEMINI_MODEL = "gemini-2.5-flash";
+export const GEMINI_MODEL = "gemini-3.6-flash";
 
 const NOT_CONFIGURED = "AI not configured. Add GEMINI_API_KEY to environment variables.";
 
@@ -42,8 +42,9 @@ export async function generateText(opts: {
       systemInstruction: opts.system,
       maxOutputTokens: opts.maxTokens,
       temperature: opts.temperature,
-      // Disable "thinking" so the token budget goes to the visible answer
-      thinkingConfig: { thinkingBudget: 0 },
+      // Gemini 3.x uses thinkingLevel (thinkingBudget is the legacy 2.5 knob).
+      // MINIMAL is the lowest level so the token budget goes to the visible answer.
+      thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
     },
   });
 
