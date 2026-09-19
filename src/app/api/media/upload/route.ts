@@ -1,81 +1,58 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { mediaFiles } from "@/db/schema";
-import { writeFile, mkdir } from "fs/promises";
-import { join } from "path";
-import { v4 as uuid } from "uuid";
+import { requireApiUser } from "@/lib/auth";
+import {
+  ALLOWED_MEDIA_TYPES,
+  MAX_MEDIA_SIZE,
+  getPublicStorageUrl,
+  isStorageConfigured,
+} from "@/lib/supabase-storage";
 
-const UPLOAD_DIR = join(process.cwd(), "public", "uploads");
-const MAX_SIZE = 10 * 1024 * 1024; // 10MB
-const ALLOWED_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/gif",
-  "image/webp",
-  "video/mp4",
-  "video/quicktime",
-];
-
+/**
+ * Step 2 of direct upload: the browser has already PUT the file to Supabase
+ * Storage (see /api/media/sign). This only records it — the file bytes never
+ * pass through this route, so Vercel's request body limit doesn't apply.
+ */
 export async function POST(req: NextRequest) {
+  const auth = await requireApiUser(req);
+  if (auth instanceof NextResponse) return auth;
+
+  if (!isStorageConfigured()) {
+    return NextResponse.json({ error: "Media storage is not configured." }, { status: 503 });
+  }
+
   try {
-    const formData = await req.formData();
-    const file = formData.get("file") as File | null;
+    const body = (await req.json()) as {
+      path?: string;
+      fileName?: string;
+      mimeType?: string;
+      sizeBytes?: number;
+    };
+    const { path, fileName, mimeType, sizeBytes } = body;
 
-    if (!file) {
-      return NextResponse.json({ error: "No file provided" }, { status: 400 });
+    // Only accept paths inside the caller's own folder; the URL is built server-side.
+    if (!path || !path.startsWith(`${auth.userId}/`) || path.includes("..")) {
+      return NextResponse.json({ error: "Invalid file path" }, { status: 400 });
+    }
+    if (!mimeType || !ALLOWED_MEDIA_TYPES.includes(mimeType)) {
+      return NextResponse.json({ error: "Unsupported file type" }, { status: 400 });
+    }
+    if (typeof sizeBytes !== "number" || sizeBytes <= 0 || sizeBytes > MAX_MEDIA_SIZE) {
+      return NextResponse.json({ error: "File too large. Max 10MB." }, { status: 400 });
     }
 
-    if (file.size > MAX_SIZE) {
-      return NextResponse.json(
-        { error: "File too large. Max 10MB." },
-        { status: 400 }
-      );
-    }
+    const url = getPublicStorageUrl(path);
+    const name = (fileName || path.split("/").pop() || "upload").slice(0, 255);
 
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      return NextResponse.json(
-        { error: "Unsupported file type" },
-        { status: 400 }
-      );
-    }
-
-    // Ensure upload directory exists
-    await mkdir(UPLOAD_DIR, { recursive: true });
-
-    // Generate unique filename
-    const ext = file.name.split(".").pop() || "jpg";
-    const fileName = `${uuid()}.${ext}`;
-    const filePath = join(UPLOAD_DIR, fileName);
-
-    // Write file to disk
-    const bytes = await file.arrayBuffer();
-    await writeFile(filePath, Buffer.from(bytes));
-
-    const url = `/uploads/${fileName}`;
-
-    // Save to DB
     const [saved] = await db
       .insert(mediaFiles)
-      .values({
-        fileName: file.name,
-        mimeType: file.type,
-        sizeBytes: file.size,
-        url,
-      })
+      .values({ userId: auth.userId, fileName: name, mimeType, sizeBytes, url })
       .returning();
 
-    return NextResponse.json({
-      id: saved.id,
-      url,
-      fileName: file.name,
-      mimeType: file.type,
-      sizeBytes: file.size,
-    });
+    return NextResponse.json({ id: saved.id, url, fileName: name, mimeType, sizeBytes });
   } catch (error) {
-    console.error("Upload error:", error);
-    return NextResponse.json(
-      { error: "Upload failed" },
-      { status: 500 }
-    );
+    console.error("Upload record error:", error);
+    return NextResponse.json({ error: "Could not save uploaded file" }, { status: 500 });
   }
 }

@@ -35,6 +35,8 @@ interface HashtagGroup {
   hashtags: string[];
 }
 
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
 interface UploadedMedia {
   id: number;
   url: string;
@@ -63,6 +65,7 @@ export default function ComposeClient() {
   const [showSuccess, setShowSuccess] = useState("");
   const [media, setMedia] = useState<UploadedMedia[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [publishResults, setPublishResults] = useState<Record<string, { success: boolean; error?: string }> | null>(null);
   const [hashtagGroups, setHashtagGroups] = useState<HashtagGroup[]>([]);
   const [showHashtags, setShowHashtags] = useState(false);
@@ -208,24 +211,51 @@ export default function ComposeClient() {
     if (!files || files.length === 0) return;
 
     setUploading(true);
+    setUploadError(null);
+    const errors: string[] = [];
     try {
       for (const file of Array.from(files)) {
-        const formData = new FormData();
-        formData.append("file", file);
+        try {
+          if (file.size > MAX_UPLOAD_BYTES) throw new Error("File too large. Max 10MB.");
 
-        const res = await fetch("/api/media/upload", {
-          method: "POST",
-          body: formData,
-        });
+          // 1. Get a signed Supabase Storage URL (tiny JSON request).
+          const signRes = await fetch("/api/media/sign", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ mimeType: file.type, sizeBytes: file.size }),
+          });
+          const sign = await signRes.json().catch(() => ({}));
+          if (!signRes.ok) throw new Error(sign.error || `Upload failed (${signRes.status})`);
 
-        if (res.ok) {
-          const data = await res.json();
+          // 2. Upload the file straight to Supabase — bypasses Vercel's body limit.
+          const putRes = await fetch(sign.signedUrl, {
+            method: "PUT",
+            headers: { "Content-Type": file.type },
+            body: file,
+          });
+          if (!putRes.ok) throw new Error(`Storage upload failed (${putRes.status})`);
+
+          // 3. Record it.
+          const recRes = await fetch("/api/media/upload", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              path: sign.path,
+              fileName: file.name,
+              mimeType: file.type,
+              sizeBytes: file.size,
+            }),
+          });
+          const data = await recRes.json().catch(() => ({}));
+          if (!recRes.ok) throw new Error(data.error || `Upload failed (${recRes.status})`);
           setMedia((prev) => [...prev, data]);
+        } catch (err) {
+          const msg = err instanceof TypeError ? "Network error during upload" : err instanceof Error ? err.message : "Upload failed";
+          errors.push(`${file.name}: ${msg}`);
         }
       }
-    } catch (err) {
-      console.error("Upload failed:", err);
     } finally {
+      if (errors.length > 0) setUploadError(errors.join("\n"));
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
@@ -788,6 +818,11 @@ export default function ComposeClient() {
             <p className="mt-2 text-center text-[11px] text-slate-600">
               JPG, PNG, GIF, WEBP, MP4 · Max 10MB
             </p>
+            {uploadError && (
+              <p role="alert" className="mt-2 whitespace-pre-line text-xs text-red-400">
+                {uploadError}
+              </p>
+            )}
             {media.length > 0 && (
               <p className="mt-2 text-center text-xs text-slate-400">
                 {media.length} file{media.length > 1 ? "s" : ""} attached
