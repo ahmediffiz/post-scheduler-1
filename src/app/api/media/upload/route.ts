@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { mediaFiles } from "@/db/schema";
+import { maxSizeForMime } from "@/lib/media-limits";
 import { requireApiUser } from "@/lib/auth";
 import {
   ALLOWED_MEDIA_TYPES,
-  MAX_MEDIA_SIZE,
   getPublicStorageUrl,
   isStorageConfigured,
 } from "@/lib/supabase-storage";
@@ -38,8 +38,8 @@ export async function POST(req: NextRequest) {
     if (!mimeType || !ALLOWED_MEDIA_TYPES.includes(mimeType)) {
       return NextResponse.json({ error: "Unsupported file type" }, { status: 400 });
     }
-    if (typeof sizeBytes !== "number" || sizeBytes <= 0 || sizeBytes > MAX_MEDIA_SIZE) {
-      return NextResponse.json({ error: "File too large. Max 10MB." }, { status: 400 });
+    if (typeof sizeBytes !== "number" || sizeBytes <= 0 || sizeBytes > maxSizeForMime(mimeType)) {
+      return NextResponse.json({ error: "File too large for its type." }, { status: 400 });
     }
 
     const url = getPublicStorageUrl(path);

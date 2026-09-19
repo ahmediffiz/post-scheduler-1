@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { v4 as uuid } from "uuid";
+import { maxSizeForMime } from "@/lib/media-limits";
 import { requireApiUser } from "@/lib/auth";
 import {
   ALLOWED_MEDIA_TYPES,
-  MAX_MEDIA_SIZE,
   createSignedUploadUrl,
   extForMime,
   getPublicStorageUrl,
@@ -33,8 +33,8 @@ export async function POST(req: NextRequest) {
   if (!mimeType || !ALLOWED_MEDIA_TYPES.includes(mimeType)) {
     return NextResponse.json({ error: "Unsupported file type. Use JPG, PNG, GIF, WEBP or MP4." }, { status: 400 });
   }
-  if (typeof sizeBytes !== "number" || sizeBytes <= 0 || sizeBytes > MAX_MEDIA_SIZE) {
-    return NextResponse.json({ error: "File too large. Max 10MB." }, { status: 400 });
+  if (typeof sizeBytes !== "number" || sizeBytes <= 0 || sizeBytes > maxSizeForMime(mimeType)) {
+    return NextResponse.json({ error: `File too large. Max ${mimeType.startsWith("video/") ? "150MB for videos" : "20MB for images"}.` }, { status: 400 });
   }
 
   try {

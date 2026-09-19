@@ -3,8 +3,10 @@
  * upload URL so files go straight to Supabase, bypassing Vercel's ~4.5MB
  * serverless request body limit.
  */
+import { MAX_MEDIA_SIZE } from "./media-limits";
+
+export { MAX_MEDIA_SIZE };
 export const MEDIA_BUCKET = process.env.SUPABASE_STORAGE_BUCKET || "media";
-export const MAX_MEDIA_SIZE = 10 * 1024 * 1024; // 10MB
 export const ALLOWED_MEDIA_TYPES = [
   "image/jpeg",
   "image/png",
@@ -47,23 +49,28 @@ let bucketReady = false;
 /** Creates the public bucket on first use (no-op if it already exists). */
 async function ensureBucket(url: string, key: string) {
   if (bucketReady) return;
+  const settings = {
+    public: true,
+    file_size_limit: MAX_MEDIA_SIZE,
+    allowed_mime_types: ALLOWED_MEDIA_TYPES,
+  };
   const res = await fetch(`${url}/storage/v1/bucket`, {
     method: "POST",
     headers: headers(key),
-    body: JSON.stringify({
-      id: MEDIA_BUCKET,
-      name: MEDIA_BUCKET,
-      public: true,
-      file_size_limit: MAX_MEDIA_SIZE,
-      allowed_mime_types: ALLOWED_MEDIA_TYPES,
-    }),
+    body: JSON.stringify({ id: MEDIA_BUCKET, name: MEDIA_BUCKET, ...settings }),
   });
   if (!res.ok) {
     const body = await res.text();
-    // Already exists → fine.
     if (!/already exists|Duplicate/i.test(body)) {
       throw new Error(`Could not create storage bucket "${MEDIA_BUCKET}": ${res.status} ${body}`);
     }
+    // Bucket exists: make sure its size limit / public flag match current settings.
+    const upd = await fetch(`${url}/storage/v1/bucket/${MEDIA_BUCKET}`, {
+      method: "PUT",
+      headers: headers(key),
+      body: JSON.stringify(settings),
+    });
+    if (!upd.ok) console.error("Could not update bucket settings:", upd.status, await upd.text());
   }
   bucketReady = true;
 }

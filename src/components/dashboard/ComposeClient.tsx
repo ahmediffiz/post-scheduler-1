@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import PlatformIcon, { getPlatformConfig } from "./PlatformIcon";
 import { PLATFORM_LIMITS, getStrictestCharLimit } from "@/lib/platforms";
+import { PLATFORM_IMAGE_LIMIT_MB, getMediaWarnings, maxSizeForMime } from "@/lib/media-limits";
+import { compressImage } from "@/lib/compress-image";
 import { SOCIAL_ICON_MAP } from "@/components/icons/SocialIcons";
 
 interface Channel {
@@ -35,13 +37,12 @@ interface HashtagGroup {
   hashtags: string[];
 }
 
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-
 interface UploadedMedia {
   id: number;
   url: string;
   fileName: string;
   mimeType: string;
+  sizeBytes?: number;
 }
 
 export default function ComposeClient() {
@@ -214,9 +215,13 @@ export default function ComposeClient() {
     setUploadError(null);
     const errors: string[] = [];
     try {
-      for (const file of Array.from(files)) {
+      for (const original of Array.from(files)) {
+        let file = original;
         try {
-          if (file.size > MAX_UPLOAD_BYTES) throw new Error("File too large. Max 10MB.");
+          if (original.size > maxSizeForMime(original.type)) {
+            throw new Error(original.type.startsWith("video/") ? "Video too large. Max 150MB." : "Image too large. Max 20MB.");
+          }
+          if (original.type.startsWith("image/")) file = await compressImage(original);
 
           // 1. Get a signed Supabase Storage URL (tiny JSON request).
           const signRes = await fetch("/api/media/sign", {
@@ -251,7 +256,7 @@ export default function ComposeClient() {
           setMedia((prev) => [...prev, data]);
         } catch (err) {
           const msg = err instanceof TypeError ? "Network error during upload" : err instanceof Error ? err.message : "Upload failed";
-          errors.push(`${file.name}: ${msg}`);
+          errors.push(`${original.name}: ${msg}`);
         }
       }
     } finally {
@@ -267,6 +272,7 @@ export default function ComposeClient() {
 
   const handleSave = async (status: "draft" | "scheduled") => {
     if (!content.trim()) return;
+    if (status === "scheduled" && !confirmMediaWarnings()) return;
     setSaving(true);
     try {
       await fetch("/api/posts", {
@@ -295,6 +301,7 @@ export default function ComposeClient() {
 
   const handlePublishNow = async () => {
     if (!content.trim()) return;
+    if (!confirmMediaWarnings()) return;
     setPublishing(true);
     setPublishResults(null);
     try {
@@ -332,6 +339,11 @@ export default function ComposeClient() {
       setPublishing(false);
     }
   };
+
+  const mediaWarnings = getMediaWarnings(media, selectedPlatforms);
+  const confirmMediaWarnings = () =>
+    mediaWarnings.length === 0 ||
+    window.confirm(`Some media may be rejected:\n\n• ${mediaWarnings.join("\n• ")}\n\nContinue anyway?`);
 
   const charCount = content.length;
   const strictLimit = getStrictestCharLimit(selectedPlatforms);
@@ -816,8 +828,31 @@ export default function ComposeClient() {
               {uploading ? "Uploading..." : "Upload images or video"}
             </button>
             <p className="mt-2 text-center text-[11px] text-slate-600">
-              JPG, PNG, GIF, WEBP, MP4 · Max 10MB
+              JPG, PNG, GIF, WEBP, MP4 · Images up to 20MB, videos up to 150MB
             </p>
+            <p className="mt-1 text-center text-[11px] text-slate-600">
+              Large images are auto-resized (max 2000px, ~4MB). Some networks have stricter
+              limits{selectedPlatforms.length > 0 ? ": " : "."}
+              {selectedPlatforms
+                .map((p) => {
+                  const l = PLATFORM_LIMITS[p];
+                  if (!l) return null;
+                  const img = PLATFORM_IMAGE_LIMIT_MB[p];
+                  return `${l.label} ${img ? `img ${img}MB` : ""}${img && l.supportsVideo ? ", " : ""}${l.supportsVideo ? `video ${l.maxVideoSizeMB}MB` : ""}`;
+                })
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            {mediaWarnings.length > 0 && (
+              <div role="alert" className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-300">
+                <p className="mb-1 font-medium">Some networks may reject this media:</p>
+                <ul className="list-disc space-y-0.5 pl-4">
+                  {mediaWarnings.map((w, i) => (
+                    <li key={i}>{w}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {uploadError && (
               <p role="alert" className="mt-2 whitespace-pre-line text-xs text-red-400">
                 {uploadError}
