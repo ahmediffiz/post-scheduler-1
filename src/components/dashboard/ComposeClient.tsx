@@ -429,14 +429,14 @@ export default function ComposeClient() {
               </div>
               <h3 className="text-sm font-semibold text-white">AI Assistant</h3>
               <span className="rounded-full bg-primary-500/15 px-2 py-0.5 text-[10px] font-medium text-primary-400">
-                GPT-4o
+                Gemini
               </span>
               {aiLoading && <Loader2 className="h-3 w-3 animate-spin text-primary-400" />}
             </div>
 
             {aiConfigured === false && (
               <div className="mb-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-400">
-                Set your OpenAI API key in Settings to enable AI features.
+                Set GEMINI_API_KEY in your environment to enable AI features.
               </div>
             )}
 

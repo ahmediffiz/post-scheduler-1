@@ -3,7 +3,7 @@ import { generateContentIdeas, isAIConfigured } from "@/lib/ai";
 
 export async function POST(req: NextRequest) {
   if (!isAIConfigured()) {
-    return NextResponse.json({ error: "AI not configured. Add OPENAI_API_KEY to environment variables." }, { status: 503 });
+    return NextResponse.json({ error: "AI not configured. Add GEMINI_API_KEY to environment variables." }, { status: 503 });
   }
   try {
     const { topic, count } = await req.json();

@@ -340,7 +340,7 @@ export default function AnalyticsPageClient() {
             <div className="space-y-4">
               <div className="glow-card p-6">
                 <h3 className="mb-2 text-lg font-semibold text-white">Sentiment Analysis</h3>
-                <p className="mb-4 text-xs text-slate-500">Analyze the sentiment of your published posts using AI. Requires OPENAI_API_KEY.</p>
+                <p className="mb-4 text-xs text-slate-500">Analyze the sentiment of your published posts using AI. Requires GEMINI_API_KEY.</p>
                 <div className="space-y-3">
                   {recentPosts.filter((p) => p.status === "published").slice(0, 5).map((post) => (
                     <div key={post.id} className="flex items-center gap-3 rounded-xl border border-white/[0.04] bg-white/[0.02] p-4">

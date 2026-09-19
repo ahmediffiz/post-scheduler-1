@@ -94,14 +94,14 @@ export default function AIChatClient() {
         </div>
         <div>
           <h1 className="text-xl font-bold text-white">AI Assistant</h1>
-          <p className="text-xs text-slate-500">Your social media copilot — powered by GPT-4o</p>
+          <p className="text-xs text-slate-500">Your social media copilot — powered by Gemini</p>
         </div>
       </div>
 
       {aiConfigured === false && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-sm text-amber-400">
           <AlertCircle className="h-4 w-4 shrink-0" />
-          Set your OpenAI API key in Settings to enable AI features.
+          Set GEMINI_API_KEY in your environment to enable AI features.
         </div>
       )}
 
@@ -207,7 +207,7 @@ export default function AIChatClient() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && sendMessage()}
-          placeholder={aiConfigured === false ? "AI features are disabled — set OPENAI_API_KEY" : "Ask me to write a post, suggest hashtags, generate ideas..."}
+          placeholder={aiConfigured === false ? "AI features are disabled — set GEMINI_API_KEY" : "Ask me to write a post, suggest hashtags, generate ideas..."}
           disabled={loading || aiConfigured === false}
           className="flex-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-primary-500/40 focus:ring-1 focus:ring-primary-500/20 disabled:opacity-60"
         />

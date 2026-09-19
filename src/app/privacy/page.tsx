@@ -36,7 +36,7 @@ const sections = [
 
 • **Social Media Platforms**: Your content is published to platforms you connect (e.g., Twitter, Instagram) via their official APIs.
 • **Payment Processor**: Lemon Squeezy processes your billing information securely.
-• **AI Provider**: Content you submit for AI generation is processed by OpenAI. See OpenAI's privacy policy for their data handling practices.
+• **AI Provider**: Content you submit for AI generation is processed by Google Gemini. See Google's privacy policy for their data handling practices.
 • **Infrastructure Providers**: We use Vercel for hosting and Supabase for database services.
 • **Legal Requirements**: We may disclose information if required by law, subpoena, or court order.`,
   },

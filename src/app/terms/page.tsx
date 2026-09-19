@@ -73,7 +73,7 @@ We do not claim ownership of your content and will not use it for purposes other
 
 • You are responsible for reviewing and approving all AI-generated content before publishing.
 • AI outputs may not always be accurate, original, or appropriate. Use your judgment.
-• AI-generated content is processed by third-party AI providers (e.g., OpenAI). Their terms also apply.
+• AI-generated content is processed by third-party AI providers (e.g., Google Gemini). Their terms also apply.
 • We do not guarantee that AI-generated content is free from factual errors or bias.`,
   },
   {
