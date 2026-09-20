@@ -5,7 +5,7 @@ import { eq, and, ne } from "drizzle-orm";
 import { requireApiUser } from "@/lib/auth";
 import { isValidTimeZone } from "@/lib/timezone";
 
-export async function PATCH(req: NextRequest) {
+async function updateProfile(req: NextRequest): Promise<NextResponse> {
   const auth = await requireApiUser(req);
   if (auth instanceof NextResponse) return auth;
   const { userId } = auth;
@@ -64,4 +64,30 @@ export async function PATCH(req: NextRequest) {
   }
 
   return NextResponse.json({ user: updated });
+}
+
+function isMissingColumn(err: unknown): boolean {
+  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
+    if ((e as { code?: string }).code === "42703") return true; // Postgres undefined_column
+  }
+  return false;
+}
+
+/** Always answers with JSON — an uncaught throw would otherwise be an empty 500. */
+export async function PATCH(req: NextRequest) {
+  try {
+    return await updateProfile(req);
+  } catch (err) {
+    if (err instanceof SyntaxError) {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+    console.error("Profile update failed:", err);
+    if (isMissingColumn(err)) {
+      return NextResponse.json(
+        { error: "Database is missing the users.timezone column — run the timezone migration (drizzle/0005_add_user_timezone.sql)." },
+        { status: 500 }
+      );
+    }
+    return NextResponse.json({ error: "Could not save profile. Please try again." }, { status: 500 });
+  }
 }

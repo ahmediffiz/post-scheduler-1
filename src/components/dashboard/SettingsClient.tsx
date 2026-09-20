@@ -106,9 +106,16 @@ export default function SettingsClient({ user }: { user: ProfileUser }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ firstName, lastName, email, company, timezone }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to save profile");
+      // Read as text first: an empty/non-JSON body (e.g. a crashed route) must not crash the UI.
+      const text = await res.text();
+      let data: { error?: string; user?: { firstName: string; lastName: string; email: string; company: string | null; timezone: string } } = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        /* non-JSON body */
+      }
+      if (!res.ok || !data.user) {
+        throw new Error(data.error || `Failed to save profile (server returned ${res.status}${text ? "" : ", empty response"})`);
       }
       setFirstName(data.user.firstName);
       setLastName(data.user.lastName);
