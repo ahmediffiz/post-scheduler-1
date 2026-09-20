@@ -3,7 +3,7 @@ import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/timezone";
+import { saveUserTimeZone } from "@/lib/user-timezone";
 import { createSession, setSessionCookieOnResponse } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
@@ -47,7 +47,6 @@ export async function POST(req: NextRequest) {
         lastName: lastName.trim(),
         email: email.toLowerCase().trim(),
         passwordHash,
-        timezone: isValidTimeZone(body.timezone) ? body.timezone : DEFAULT_TIMEZONE,
       })
       .returning({
         id: users.id,
@@ -56,6 +55,9 @@ export async function POST(req: NextRequest) {
         email: users.email,
         plan: users.plan,
       });
+
+    // Best-effort: a timezone problem must never block account creation.
+    await saveUserTimeZone(newUser[0].id, body.timezone);
 
     const token = await createSession(newUser[0].id);
 

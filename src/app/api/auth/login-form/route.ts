@@ -22,24 +22,24 @@ export async function POST(req: NextRequest) {
     const redirectTo = sanitizeRedirectPath(formData.get("redirect") as string);
 
     if (!email || !password) {
-      return NextResponse.redirect(`${baseUrl}/login?error=Email+and+password+are+required`);
+      return NextResponse.redirect(`${baseUrl}/login?error=Email+and+password+are+required`, { status: 303 });
     }
 
     const userRows = await db
-      .select()
+      .select({ id: users.id, passwordHash: users.passwordHash })
       .from(users)
       .where(eq(users.email, email.toLowerCase().trim()))
       .limit(1);
 
     if (!userRows.length) {
-      return NextResponse.redirect(`${baseUrl}/login?error=Invalid+email+or+password`);
+      return NextResponse.redirect(`${baseUrl}/login?error=Invalid+email+or+password`, { status: 303 });
     }
 
     const user = userRows[0];
     const validPassword = await bcrypt.compare(password, user.passwordHash);
 
     if (!validPassword) {
-      return NextResponse.redirect(`${baseUrl}/login?error=Invalid+email+or+password`);
+      return NextResponse.redirect(`${baseUrl}/login?error=Invalid+email+or+password`, { status: 303 });
     }
 
     const token = await createSession(user.id);
@@ -50,6 +50,6 @@ export async function POST(req: NextRequest) {
     return response;
   } catch (error) {
     console.error("Login form error:", error);
-    return NextResponse.redirect(`${baseUrl}/login?error=Something+went+wrong`);
+    return NextResponse.redirect(`${baseUrl}/login?error=Something+went+wrong`, { status: 303 });
   }
 }

@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
-import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/timezone";
+import { saveUserTimeZone } from "@/lib/user-timezone";
 import { createSession, setSessionCookieOnResponse, sanitizeRedirectPath } from "@/lib/auth";
 
 /**
@@ -23,11 +23,11 @@ export async function POST(req: NextRequest) {
     const redirectTo = sanitizeRedirectPath(formData.get("redirect") as string);
 
     if (!firstName || !lastName || !email || !password) {
-      return NextResponse.redirect(`${baseUrl}/signup?error=All+fields+are+required`);
+      return NextResponse.redirect(`${baseUrl}/signup?error=All+fields+are+required`, { status: 303 });
     }
 
     if (password.length < 6) {
-      return NextResponse.redirect(`${baseUrl}/signup?error=Password+must+be+at+least+6+characters`);
+      return NextResponse.redirect(`${baseUrl}/signup?error=Password+must+be+at+least+6+characters`, { status: 303 });
     }
 
     const existing = await db
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
       .limit(1);
 
     if (existing.length > 0) {
-      return NextResponse.redirect(`${baseUrl}/signup?error=An+account+with+this+email+already+exists`);
+      return NextResponse.redirect(`${baseUrl}/signup?error=An+account+with+this+email+already+exists`, { status: 303 });
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
@@ -49,9 +49,11 @@ export async function POST(req: NextRequest) {
         lastName: lastName.trim(),
         email: email.toLowerCase().trim(),
         passwordHash,
-        timezone: isValidTimeZone(formData.get("timezone") as string) ? formData.get("timezone") as string : DEFAULT_TIMEZONE,
       })
       .returning({ id: users.id });
+
+    // Best-effort: a timezone problem must never block account creation.
+    await saveUserTimeZone(newUser[0].id, formData.get("timezone"));
 
     const token = await createSession(newUser[0].id);
 
@@ -61,6 +63,6 @@ export async function POST(req: NextRequest) {
     return response;
   } catch (error) {
     console.error("Signup form error:", error);
-    return NextResponse.redirect(`${baseUrl}/signup?error=Something+went+wrong`);
+    return NextResponse.redirect(`${baseUrl}/signup?error=Something+went+wrong`, { status: 303 });
   }
 }

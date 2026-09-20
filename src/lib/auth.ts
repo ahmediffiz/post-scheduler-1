@@ -118,14 +118,23 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
         avatarUrl: users.avatarUrl,
         plan: users.plan,
         role: users.role,
-        timezone: users.timezone,
         createdAt: users.createdAt,
       })
       .from(users)
       .where(eq(users.id, session.userId))
       .limit(1);
 
-    return userRows[0] || null;
+    if (!userRows[0]) return null;
+
+    // Read separately: a timezone problem must never invalidate the session.
+    let timezone = "UTC";
+    try {
+      const [tz] = await db.select({ timezone: users.timezone }).from(users).where(eq(users.id, session.userId)).limit(1);
+      if (tz?.timezone) timezone = tz.timezone;
+    } catch (err) {
+      console.error("timezone lookup failed:", err);
+    }
+    return { ...userRows[0], timezone };
   } catch {
     return null;
   }
