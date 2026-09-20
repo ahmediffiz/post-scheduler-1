@@ -219,7 +219,7 @@ export default function ComposeClient() {
         let file = original;
         try {
           if (original.size > maxSizeForMime(original.type)) {
-            throw new Error(original.type.startsWith("video/") ? "Video too large. Max 150MB." : "Image too large. Max 20MB.");
+            throw new Error(original.type.startsWith("video/") ? "Video too large. Max 50MB." : "Image too large. Max 20MB.");
           }
           if (original.type.startsWith("image/")) file = await compressImage(original);
 
@@ -828,7 +828,7 @@ export default function ComposeClient() {
               {uploading ? "Uploading..." : "Upload images or video"}
             </button>
             <p className="mt-2 text-center text-[11px] text-slate-600">
-              JPG, PNG, GIF, WEBP, MP4 · Images up to 20MB, videos up to 150MB
+              JPG, PNG, GIF, WEBP, MP4 · Images up to 20MB, videos up to 50MB
             </p>
             <p className="mt-1 text-center text-[11px] text-slate-600">
               Large images are auto-resized (max 2000px, ~4MB). Some networks have stricter

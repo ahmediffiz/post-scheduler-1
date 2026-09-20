@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unsupported file type. Use JPG, PNG, GIF, WEBP or MP4." }, { status: 400 });
   }
   if (typeof sizeBytes !== "number" || sizeBytes <= 0 || sizeBytes > maxSizeForMime(mimeType)) {
-    return NextResponse.json({ error: `File too large. Max ${mimeType.startsWith("video/") ? "150MB for videos" : "20MB for images"}.` }, { status: 400 });
+    return NextResponse.json({ error: `File too large. Max ${mimeType.startsWith("video/") ? "50MB for videos" : "20MB for images"}.` }, { status: 400 });
   }
 
   try {

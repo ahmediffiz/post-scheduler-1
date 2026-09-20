@@ -3,7 +3,7 @@ import { getPlatformLimit } from "./platforms";
 
 export const MB = 1024 * 1024;
 export const MAX_IMAGE_SIZE = 20 * MB;
-export const MAX_VIDEO_SIZE = 150 * MB;
+export const MAX_VIDEO_SIZE = 50 * MB;
 /** Largest single object the bucket accepts (must cover the biggest type). */
 export const MAX_MEDIA_SIZE = Math.max(MAX_IMAGE_SIZE, MAX_VIDEO_SIZE);
 
