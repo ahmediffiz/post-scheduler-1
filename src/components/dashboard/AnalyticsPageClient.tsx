@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import PlatformIcon, { getPlatformConfig } from "./PlatformIcon";
 import OverviewChart from "./OverviewChart";
+import { useTimeZone } from "./TimezoneProvider";
+import { formatInTz } from "@/lib/timezone";
 
 const COLORS = ["#8b5cf6", "#10b981", "#3b82f6", "#f59e0b", "#ef4444", "#ec4899"];
 const STATUS_COLORS: Record<string, string> = {
@@ -46,6 +48,7 @@ const statusConfig: Record<string, { label: string; class: string }> = {
 };
 
 export default function AnalyticsPageClient() {
+  const { timeZone } = useTimeZone();
   const [tab, setTab] = useState<Tab>("overview");
   const [range, setRange] = useState<"7d" | "14d" | "30d" | "90d" | "custom">("30d");
   const [customFrom, setCustomFrom] = useState("");
@@ -288,7 +291,7 @@ export default function AnalyticsPageClient() {
                         <p className="line-clamp-2 text-sm text-slate-300">{post.content}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${sc.class}`}>{sc.label}</span>
-                          <span className="text-[11px] text-slate-500">{new Date(dateStr).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+                          <span className="text-[11px] text-slate-500">{formatInTz(dateStr, timeZone, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
                         </div>
                       </div>
                       <div className="flex gap-1">

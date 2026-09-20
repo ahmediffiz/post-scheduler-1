@@ -5,6 +5,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { authenticateApiKey, hasScope } from "@/lib/api-auth";
 import { triggerWebhooks } from "@/lib/webhooks";
 import { getAccountOwnerId } from "@/lib/team";
+import { parseScheduledAt } from "@/lib/timezone";
+import { getUserTimeZone } from "@/lib/user-timezone";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await authenticateApiKey(req);
@@ -31,7 +33,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (body.content !== undefined) updateData.content = body.content;
   if (body.status !== undefined) updateData.status = body.status;
   if (body.platforms !== undefined) updateData.platforms = body.platforms;
-  if (body.scheduledAt !== undefined) updateData.scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : null;
+  if (body.scheduledAt !== undefined) {
+    const d = body.scheduledAt ? parseScheduledAt(body.scheduledAt, await getUserTimeZone(auth.userId)) : null;
+    if (body.scheduledAt && !d) return NextResponse.json({ error: "Invalid scheduledAt. Use an ISO 8601 date-time." }, { status: 400 });
+    updateData.scheduledAt = d;
+  }
 
   const [updated] = await db.update(posts).set(updateData).where(and(eq(posts.id, parseInt(id)), eq(posts.userId, ownerId))).returning();
   if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });

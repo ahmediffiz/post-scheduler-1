@@ -12,6 +12,8 @@ import {
   Plus,
 } from "lucide-react";
 import PlatformIcon from "./PlatformIcon";
+import { useTimeZone } from "./TimezoneProvider";
+import { dateKeyInTz, formatInTz, timeOfDayInTz, zonedLocalToUtc } from "@/lib/timezone";
 
 interface Post {
   id: number;
@@ -50,6 +52,7 @@ function startOfWeek(d: Date): Date {
 
 export default function CalendarClient({ posts: initialPosts }: { posts: Post[] }) {
   const router = useRouter();
+  const { timeZone } = useTimeZone();
   const [posts, setPosts] = useState(initialPosts);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -76,16 +79,15 @@ export default function CalendarClient({ posts: initialPosts }: { posts: Post[] 
     for (const post of posts) {
       const dateStr = post.scheduledAt || post.publishedAt || post.createdAt;
       if (!dateStr) continue;
-      const key = toDateKey(new Date(dateStr));
+      const key = dateKeyInTz(dateStr, timeZone);
       const existing = map.get(key) || [];
       existing.push(post);
       map.set(key, existing);
     }
     return map;
-  }, [posts]);
+  }, [posts, timeZone]);
 
-  const today = new Date();
-  const todayKey = toDateKey(today);
+  const todayKey = dateKeyInTz(new Date(), timeZone);
 
   const navigate = (dir: number) => {
     if (viewMode === "month") {
@@ -121,11 +123,10 @@ export default function CalendarClient({ posts: initialPosts }: { posts: Post[] 
     const post = posts.find((p) => p.id === postId);
     if (!post) return;
     const prevDateStr = post.scheduledAt || post.publishedAt || post.createdAt;
-    const prev = new Date(prevDateStr!);
-    const [y, m, d] = newDateKey.split("-").map(Number);
-    const next = new Date(y, m - 1, d, prev.getHours(), prev.getMinutes());
-
-    if (toDateKey(prev) === newDateKey) return;
+    if (dateKeyInTz(prevDateStr!, timeZone) === newDateKey) return;
+    // Keep the same wall-clock time (in the user's timezone) on the new day.
+    const next = zonedLocalToUtc(`${newDateKey}T${timeOfDayInTz(prevDateStr!, timeZone)}`, timeZone);
+    if (!next) return;
 
     setRescheduling(postId);
     setError("");
@@ -144,7 +145,7 @@ export default function CalendarClient({ posts: initialPosts }: { posts: Post[] 
     } finally {
       setRescheduling(null);
     }
-  }, [posts]);
+  }, [posts, timeZone]);
 
   const handleDragStart = (e: React.DragEvent, postId: number) => {
     e.dataTransfer.setData("text/plain", String(postId));
@@ -397,7 +398,7 @@ export default function CalendarClient({ posts: initialPosts }: { posts: Post[] 
                     </span>
                     {dateStr && (
                       <span className="ml-auto text-xs text-slate-500">
-                        {new Date(dateStr).toLocaleTimeString("en-US", {
+                        {formatInTz(dateStr, timeZone, {
                           hour: "numeric",
                           minute: "2-digit",
                         })}

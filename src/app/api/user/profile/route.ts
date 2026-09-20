@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq, and, ne } from "drizzle-orm";
 import { requireApiUser } from "@/lib/auth";
+import { isValidTimeZone } from "@/lib/timezone";
 
 export async function PATCH(req: NextRequest) {
   const auth = await requireApiUser(req);
@@ -14,6 +15,11 @@ export async function PATCH(req: NextRequest) {
   const lastName = typeof body.lastName === "string" ? body.lastName.trim() : undefined;
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : undefined;
   const company = typeof body.company === "string" ? body.company.trim() : undefined;
+
+  const timezone = typeof body.timezone === "string" ? body.timezone.trim() : undefined;
+  if (timezone !== undefined && !isValidTimeZone(timezone)) {
+    return NextResponse.json({ error: "Invalid timezone" }, { status: 400 });
+  }
 
   if (firstName === "" || lastName === "" || email === "") {
     return NextResponse.json(
@@ -40,6 +46,7 @@ export async function PATCH(req: NextRequest) {
       ...(lastName !== undefined && { lastName }),
       ...(email !== undefined && { email }),
       ...(company !== undefined && { company: company || null }),
+      ...(timezone !== undefined && { timezone }),
       updatedAt: new Date(),
     })
     .where(eq(users.id, userId))
@@ -49,6 +56,7 @@ export async function PATCH(req: NextRequest) {
       lastName: users.lastName,
       email: users.email,
       company: users.company,
+      timezone: users.timezone,
     });
 
   if (!updated) {

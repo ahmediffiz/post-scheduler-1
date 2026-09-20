@@ -4,6 +4,8 @@ import { eq, and, inArray, asc } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { getAccountOwnerId } from "@/lib/team";
+import { parseScheduledAt } from "@/lib/timezone";
+import { getUserTimeZone } from "@/lib/user-timezone";
 
 /**
  * GET — Fetch queued (scheduled + draft + failed) posts for the current
@@ -74,11 +76,13 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (body.bulkAction === "schedule" && body.scheduledAt) {
+      const scheduledAt = parseScheduledAt(body.scheduledAt, await getUserTimeZone(auth.userId));
+      if (!scheduledAt) return NextResponse.json({ error: "Invalid scheduledAt. Use an ISO 8601 date-time." }, { status: 400 });
       const updated = await db
         .update(posts)
         .set({
           status: "scheduled",
-          scheduledAt: new Date(body.scheduledAt),
+          scheduledAt,
           publishError: null,
           lastEditedBy: auth.userId,
           updatedAt: new Date(),

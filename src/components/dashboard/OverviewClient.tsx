@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useTimeZone } from "./TimezoneProvider";
+import { formatInTz } from "@/lib/timezone";
 import {
   Users,
   Send,
@@ -55,8 +57,8 @@ interface DayActivity {
   failed: number;
 }
 
-function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("en-US", {
+function formatDate(dateStr: string, timeZone: string): string {
+  return formatInTz(dateStr, timeZone, {
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -90,6 +92,7 @@ export default function OverviewClient({
   channels: Channel[];
   postsOverTime: DayActivity[];
 }) {
+  const { timeZone } = useTimeZone();
   const publishedTrend = weekOverWeek(postsOverTime, "published");
 
   const statCards = [
@@ -282,9 +285,9 @@ export default function OverviewClient({
                         </div>
                         <span className="text-[11px] text-slate-600">
                           {post.scheduledAt
-                            ? formatDate(post.scheduledAt)
+                            ? formatDate(post.scheduledAt, timeZone)
                             : post.createdAt
-                            ? formatDate(post.createdAt)
+                            ? formatDate(post.createdAt, timeZone)
                             : ""}
                         </span>
                       </div>

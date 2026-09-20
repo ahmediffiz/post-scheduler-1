@@ -85,6 +85,7 @@ export type AuthUser = {
   avatarUrl: string | null;
   plan: string;
   role: string;
+  timezone: string;
   createdAt: Date;
 };
 
@@ -117,6 +118,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
         avatarUrl: users.avatarUrl,
         plan: users.plan,
         role: users.role,
+        timezone: users.timezone,
         createdAt: users.createdAt,
       })
       .from(users)

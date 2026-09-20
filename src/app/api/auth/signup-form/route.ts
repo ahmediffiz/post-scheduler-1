@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
+import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/timezone";
 import { createSession, setSessionCookieOnResponse, sanitizeRedirectPath } from "@/lib/auth";
 
 /**
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
         lastName: lastName.trim(),
         email: email.toLowerCase().trim(),
         passwordHash,
+        timezone: isValidTimeZone(formData.get("timezone") as string) ? formData.get("timezone") as string : DEFAULT_TIMEZONE,
       })
       .returning({ id: users.id });
 

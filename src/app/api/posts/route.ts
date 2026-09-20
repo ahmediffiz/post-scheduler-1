@@ -3,6 +3,8 @@ import { posts, users } from "@/db/schema";
 import { desc, eq, and, gte } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
+import { parseScheduledAt } from "@/lib/timezone";
+import { getUserTimeZone } from "@/lib/user-timezone";
 import { getTeamContext } from "@/lib/team";
 import { assertWithinLimit, PlanLimitError } from "@/lib/plans";
 
@@ -43,6 +45,11 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json();
+  let scheduledAt: Date | null = null;
+  if (body.scheduledAt) {
+    scheduledAt = parseScheduledAt(body.scheduledAt, await getUserTimeZone(auth.userId));
+    if (!scheduledAt) return NextResponse.json({ error: "Invalid scheduledAt. Use an ISO 8601 date-time." }, { status: 400 });
+  }
   const newPost = await db
     .insert(posts)
     .values({
@@ -50,7 +57,7 @@ export async function POST(req: NextRequest) {
       lastEditedBy: auth.userId,
       content: body.content,
       status: body.status || "draft",
-      scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : null,
+      scheduledAt,
       platforms: body.platforms || [],
       mediaUrls: body.mediaUrls || [],
     })

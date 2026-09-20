@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useTimeZone } from "./TimezoneProvider";
+import { formatInTz, zonedLocalToUtc } from "@/lib/timezone";
 import { useRouter } from "next/navigation";
 import {
   Trash2,
@@ -47,6 +49,7 @@ const dateFor = (p: Post) => p.publishedAt || p.scheduledAt || p.createdAt;
 
 export default function QueueClient({ posts: initial }: { posts: Post[] }) {
   const router = useRouter();
+  const { timeZone } = useTimeZone();
   const [items, setItems] = useState(initial);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
@@ -253,7 +256,10 @@ export default function QueueClient({ posts: initial }: { posts: Post[] }) {
                   className="rounded-lg border border-white/[0.08] bg-white/[0.05] px-2 py-1.5 text-xs text-white outline-none [color-scheme:dark]"
                 />
                 <button
-                  onClick={() => rescheduleAt && handleBulkAction("schedule", new Date(rescheduleAt).toISOString())}
+                  onClick={() => {
+                    const utc = rescheduleAt ? zonedLocalToUtc(rescheduleAt, timeZone) : null;
+                    if (utc) handleBulkAction("schedule", utc.toISOString());
+                  }}
                   disabled={bulkLoading || !rescheduleAt}
                   className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-500 disabled:opacity-50"
                 >
@@ -397,7 +403,7 @@ export default function QueueClient({ posts: initial }: { posts: Post[] }) {
                       })}
                     </div>
                     <span className="text-[11px] text-slate-600">
-                      {new Date(dateFor(post)).toLocaleDateString("en-US", {
+                      {formatInTz(dateFor(post), timeZone, {
                         month: "short",
                         day: "numeric",
                         hour: "numeric",

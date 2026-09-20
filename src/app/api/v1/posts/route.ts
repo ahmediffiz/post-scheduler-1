@@ -6,6 +6,8 @@ import { authenticateApiKey, hasScope } from "@/lib/api-auth";
 import { triggerWebhooks } from "@/lib/webhooks";
 import { publishPostRecord } from "@/lib/publish";
 import { getAccountOwnerId } from "@/lib/team";
+import { parseScheduledAt } from "@/lib/timezone";
+import { getUserTimeZone } from "@/lib/user-timezone";
 
 /** Public API: List posts */
 export async function GET(req: NextRequest) {
@@ -44,13 +46,15 @@ export async function POST(req: NextRequest) {
   if (!body.content?.trim()) return NextResponse.json({ error: "content is required" }, { status: 400 });
 
   const shouldPublishNow = body.publish === true;
+  const scheduledAt = body.scheduledAt ? parseScheduledAt(body.scheduledAt, await getUserTimeZone(auth.userId)) : null;
+  if (body.scheduledAt && !scheduledAt) return NextResponse.json({ error: "Invalid scheduledAt. Use an ISO 8601 date-time." }, { status: 400 });
 
   const [post] = await db.insert(posts).values({
     userId: ownerId,
     content: body.content,
     status: shouldPublishNow ? "scheduled" : (body.scheduledAt ? "scheduled" : (body.status || "draft")),
     platforms: body.platforms || ["twitter"],
-    scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : null,
+    scheduledAt,
     mediaUrls: body.mediaUrls || [],
   }).returning();
 

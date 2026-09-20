@@ -3,6 +3,7 @@ import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import { DEFAULT_TIMEZONE, isValidTimeZone } from "@/lib/timezone";
 import { createSession, setSessionCookieOnResponse } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
         lastName: lastName.trim(),
         email: email.toLowerCase().trim(),
         passwordHash,
+        timezone: isValidTimeZone(body.timezone) ? body.timezone : DEFAULT_TIMEZONE,
       })
       .returning({
         id: users.id,

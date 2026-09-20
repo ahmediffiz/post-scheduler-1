@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { getBrowserTimeZone } from "@/lib/timezone";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Sparkles } from "lucide-react";
@@ -24,6 +26,9 @@ const features = [
 export default function SignupForm() {
   const searchParams = useSearchParams();
   const error = searchParams.get("error");
+  // Detected from the browser (never guessed from country); stored on the profile at signup.
+  const [timeZone, setTimeZone] = useState("UTC");
+  useEffect(() => setTimeZone(getBrowserTimeZone()), []);
   const redirect = searchParams.get("redirect") || "/dashboard";
   const prefillEmail = searchParams.get("email") || "";
 
@@ -120,6 +125,7 @@ export default function SignupForm() {
             className="mt-8 space-y-5"
           >
             <input type="hidden" name="redirect" value={redirect} />
+            <input type="hidden" name="timezone" value={timeZone} />
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="firstName" className="mb-1.5 block text-sm font-medium text-slate-300">

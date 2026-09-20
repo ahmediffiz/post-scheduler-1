@@ -26,6 +26,9 @@ export const users = pgTable("users", {
   // Referral
   referralCode: varchar("referral_code", { length: 20 }),
   referredBy: integer("referred_by"),
+  // IANA timezone (e.g. "Asia/Karachi") used to interpret/display schedule times.
+  // scheduled_at itself is always stored in UTC.
+  timezone: varchar("timezone", { length: 64 }).default("UTC").notNull(),
   // Notification preferences — { postPublished, postFailed, weeklySummary }
   notificationPrefs: jsonb("notification_prefs")
     .$type<{ postPublished: boolean; postFailed: boolean; weeklySummary: boolean }>()

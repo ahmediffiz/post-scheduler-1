@@ -11,6 +11,7 @@ export default async function SettingsPage() {
         lastName: user.lastName,
         email: user.email,
         company: user.company,
+        timezone: user.timezone,
       }}
     />
   );

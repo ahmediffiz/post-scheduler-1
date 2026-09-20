@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { listTimeZones, getBrowserTimeZone } from "@/lib/timezone";
+import { useTimeZone } from "./TimezoneProvider";
 import Link from "next/link";
 import {
   User,
@@ -28,6 +30,7 @@ type ProfileUser = {
   lastName: string;
   email: string;
   company: string | null;
+  timezone: string;
 };
 
 interface Channel {
@@ -52,6 +55,12 @@ export default function SettingsClient({ user }: { user: ProfileUser }) {
   const [lastName, setLastName] = useState(user.lastName);
   const [email, setEmail] = useState(user.email);
   const [company, setCompany] = useState(user.company ?? "");
+  const [timezone, setTimezone] = useState(user.timezone);
+  const tzOptions = useMemo(() => {
+    const zones = listTimeZones();
+    return zones.includes(user.timezone) ? zones : [user.timezone, ...zones];
+  }, [user.timezone]);
+  const { setTimeZone: setAppTimeZone } = useTimeZone();
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -95,7 +104,7 @@ export default function SettingsClient({ user }: { user: ProfileUser }) {
       const res = await fetch("/api/user/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, lastName, email, company }),
+        body: JSON.stringify({ firstName, lastName, email, company, timezone }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -105,6 +114,8 @@ export default function SettingsClient({ user }: { user: ProfileUser }) {
       setLastName(data.user.lastName);
       setEmail(data.user.email);
       setCompany(data.user.company ?? "");
+      setTimezone(data.user.timezone);
+      setAppTimeZone(data.user.timezone);
       flash();
     } catch (err) {
       setProfileError(err instanceof Error ? err.message : "Failed to save profile");
@@ -326,6 +337,38 @@ export default function SettingsClient({ user }: { user: ProfileUser }) {
                     onChange={(e) => setCompany(e.target.value)}
                     className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-sm text-white outline-none focus:border-primary-500/40"
                   />
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-300">
+                    Timezone
+                  </label>
+                  <select
+                    value={timezone}
+                    onChange={(e) => setTimezone(e.target.value)}
+                    className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-sm text-white outline-none focus:border-primary-500/40 [color-scheme:dark]"
+                  >
+                    {tzOptions.map((tz) => (
+                      <option key={tz} value={tz}>
+                        {tz.replace(/_/g, " ")}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    Scheduled times are entered and shown in this timezone.
+                    {getBrowserTimeZone() !== timezone && (
+                      <>
+                        {" "}
+                        <button
+                          type="button"
+                          onClick={() => setTimezone(getBrowserTimeZone())}
+                          className="text-primary-400 hover:text-primary-300"
+                        >
+                          Use this device&apos;s timezone ({getBrowserTimeZone()})
+                        </button>
+                      </>
+                    )}
+                  </p>
                 </div>
 
                 <div className="flex justify-end pt-4 border-t border-white/[0.06]">

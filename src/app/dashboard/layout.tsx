@@ -18,6 +18,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     lastName: user.lastName,
     email: user.email,
     plan: user.plan,
+    timezone: user.timezone,
   };
 
   return <DashboardShell user={displayUser}>{children}</DashboardShell>;

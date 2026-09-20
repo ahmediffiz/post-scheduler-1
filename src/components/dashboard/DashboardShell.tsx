@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import TimezoneProvider from "./TimezoneProvider";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -53,6 +54,7 @@ interface UserInfo {
   lastName: string;
   email: string;
   plan: string;
+  timezone: string;
 }
 
 export default function DashboardShell({
@@ -300,7 +302,7 @@ export default function DashboardShell({
         {/* Page content */}
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-            {children}
+            <TimezoneProvider initialTimeZone={user.timezone}>{children}</TimezoneProvider>
           </div>
         </main>
       </div>

@@ -22,6 +22,8 @@ import {
 import PlatformIcon, { getPlatformConfig } from "./PlatformIcon";
 import { PLATFORM_LIMITS, getStrictestCharLimit } from "@/lib/platforms";
 import { PLATFORM_IMAGE_LIMIT_MB, getMediaWarnings, maxSizeForMime } from "@/lib/media-limits";
+import { useTimeZone } from "./TimezoneProvider";
+import { zonedLocalToUtc, formatInTz } from "@/lib/timezone";
 import { compressImage } from "@/lib/compress-image";
 import { SOCIAL_ICON_MAP } from "@/components/icons/SocialIcons";
 
@@ -48,6 +50,7 @@ interface UploadedMedia {
 export default function ComposeClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { timeZone } = useTimeZone();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [content, setContent] = useState("");
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
@@ -273,6 +276,16 @@ export default function ComposeClient() {
   const handleSave = async (status: "draft" | "scheduled") => {
     if (!content.trim()) return;
     if (status === "scheduled" && !confirmMediaWarnings()) return;
+    // The picker gives wall-clock time in the user's timezone; convert to a UTC instant.
+    let scheduledUtc: string | null = null;
+    if (status === "scheduled" && scheduledAt) {
+      const utc = zonedLocalToUtc(scheduledAt, timeZone);
+      if (!utc) {
+        setUploadError("Please pick a valid date and time.");
+        return;
+      }
+      scheduledUtc = utc.toISOString();
+    }
     setSaving(true);
     try {
       await fetch("/api/posts", {
@@ -281,7 +294,7 @@ export default function ComposeClient() {
         body: JSON.stringify({
           content,
           status,
-          scheduledAt: status === "scheduled" && scheduledAt ? scheduledAt : null,
+          scheduledAt: scheduledUtc,
           platforms: selectedPlatforms,
           mediaUrls: media.map((m) => m.url),
         }),
@@ -876,6 +889,12 @@ export default function ComposeClient() {
             />
             <p className="mt-2 text-xs text-slate-500">
               Leave empty to save as draft or publish immediately.
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Times are in your timezone: {timeZone.replace(/_/g, " ")}
+              {scheduledAt && zonedLocalToUtc(scheduledAt, timeZone) && (
+                <> · {formatInTz(zonedLocalToUtc(scheduledAt, timeZone)!, timeZone, { timeZoneName: "short" }).split(" ").pop()}</>
+              )}
             </p>
           </div>
 

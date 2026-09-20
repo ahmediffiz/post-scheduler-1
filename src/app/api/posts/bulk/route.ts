@@ -3,6 +3,8 @@ import { posts } from "@/db/schema";
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { getAccountOwnerId } from "@/lib/team";
+import { parseScheduledAt } from "@/lib/timezone";
+import { getUserTimeZone } from "@/lib/user-timezone";
 
 /**
  * Bulk create posts from CSV-like data.
@@ -25,16 +27,21 @@ export async function POST(req: NextRequest) {
     }
 
     const ownerId = await getAccountOwnerId(auth.userId);
+    const tz = await getUserTimeZone(auth.userId);
     const created = [];
     for (const item of items) {
       if (!item.content?.trim()) continue;
+      const scheduledAt = item.scheduledAt ? parseScheduledAt(item.scheduledAt, tz) : null;
+      if (item.scheduledAt && !scheduledAt) {
+        return NextResponse.json({ error: "Invalid scheduledAt. Use an ISO 8601 date-time." }, { status: 400 });
+      }
       const [post] = await db.insert(posts).values({
         userId: ownerId,
         lastEditedBy: auth.userId,
         content: item.content.trim(),
         platforms: item.platforms || ["twitter"],
         status: item.scheduledAt ? "scheduled" : (item.status || "draft"),
-        scheduledAt: item.scheduledAt ? new Date(item.scheduledAt) : null,
+        scheduledAt,
         categoryId: item.categoryId || null,
         mediaUrls: [],
       }).returning();
