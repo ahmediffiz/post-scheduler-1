@@ -7,6 +7,7 @@ import { requireApiUser } from "@/lib/auth";
 import { getTeamContext } from "@/lib/team";
 import { assertWithinLimit, PlanLimitError } from "@/lib/plans";
 import { getAppBaseUrl } from "@/lib/app-url";
+import { sendTeamInviteEmail } from "@/lib/auth-emails";
 
 /** Admin-only: send a team invite and return a shareable link. */
 export async function POST(req: NextRequest) {
@@ -64,8 +65,20 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const inviteLink = `${getAppBaseUrl(req)}/invite/${token}`;
-  return NextResponse.json({ ...invite, createdAt: invite.createdAt.toISOString(), expiresAt: invite.expiresAt.toISOString(), inviteLink }, { status: 201 });
+  const baseUrl = getAppBaseUrl(req);
+  const inviteLink = `${baseUrl}/invite/${token}`;
+
+  // Email the invite. A send failure never fails the request — the link is still returned to share manually.
+  const [inviter] = await db.select({ firstName: users.firstName, lastName: users.lastName }).from(users).where(eq(users.id, auth.userId)).limit(1);
+  const emailSent = await sendTeamInviteEmail({
+    to: normalizedEmail,
+    inviter: inviter ? `${inviter.firstName} ${inviter.lastName}`.trim() : "A teammate",
+    role: normalizedRole,
+    inviteUrl: inviteLink,
+    baseUrl,
+  });
+
+  return NextResponse.json({ ...invite, createdAt: invite.createdAt.toISOString(), expiresAt: invite.expiresAt.toISOString(), inviteLink, emailSent }, { status: 201 });
 }
 
 /** List invites for the caller's own team. */

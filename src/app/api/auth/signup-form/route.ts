@@ -4,6 +4,8 @@ import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { saveUserTimeZone } from "@/lib/user-timezone";
+import { sendVerificationEmail } from "@/lib/auth-emails";
+import { getAppBaseUrl } from "@/lib/app-url";
 import { createSession, setSessionCookieOnResponse, sanitizeRedirectPath } from "@/lib/auth";
 
 /**
@@ -54,6 +56,13 @@ export async function POST(req: NextRequest) {
 
     // Best-effort: a timezone problem must never block account creation.
     await saveUserTimeZone(newUser[0].id, formData.get("timezone"));
+
+    // Best-effort too: the account is created even if the email can't be sent
+    // (the dashboard banner lets the user request another).
+    await sendVerificationEmail(
+      { id: newUser[0].id, email: email.toLowerCase().trim(), firstName: firstName.trim() },
+      getAppBaseUrl(req)
+    );
 
     const token = await createSession(newUser[0].id);
 

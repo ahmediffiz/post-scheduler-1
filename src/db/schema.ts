@@ -28,6 +28,8 @@ export const users = pgTable("users", {
   referredBy: integer("referred_by"),
   // IANA timezone (e.g. "Asia/Karachi") used to interpret/display schedule times.
   // scheduled_at itself is always stored in UTC.
+  // Set when the user clicks the verification link (or signs in via a provider that verified it).
+  emailVerifiedAt: timestamp("email_verified_at"),
   timezone: varchar("timezone", { length: 64 }).default("UTC").notNull(),
   // Notification preferences — { postPublished, postFailed, weeklySummary }
   notificationPrefs: jsonb("notification_prefs")
@@ -428,5 +430,16 @@ export const referrals = pgTable("referrals", {
   status: varchar("status", { length: 20 }).default("pending").notNull(), // pending | signed_up | subscribed | paid_out
   commissionCents: integer("commission_cents").default(0).notNull(),
   paidOut: boolean("paid_out").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Single-use, hashed tokens for email verification and password reset
+export const authTokens = pgTable("auth_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  type: varchar("type", { length: 20 }).notNull(), // verify_email | reset_password
+  tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(), // sha256 of the emailed token
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

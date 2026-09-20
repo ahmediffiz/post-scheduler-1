@@ -15,6 +15,7 @@ const socialProviders = [
 export default function LoginForm() {
   const searchParams = useSearchParams();
   const error = searchParams.get("error");
+  const passwordReset = searchParams.get("reset") === "1";
   const redirect = searchParams.get("redirect") || "/dashboard";
 
   return (
@@ -101,6 +102,12 @@ export default function LoginForm() {
             </Link>
           </p>
 
+          {passwordReset && (
+            <div className="mt-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">
+              Password updated. Log in with your new password.
+            </div>
+          )}
+
           {/* Error message from server redirect */}
           {error && (
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
@@ -141,9 +148,9 @@ export default function LoginForm() {
                 <label htmlFor="password" className="block text-sm font-medium text-slate-300">
                   Password
                 </label>
-                <a href="#" className="text-xs text-primary-400 hover:text-primary-300">
+                <Link href="/forgot-password" className="text-xs text-primary-400 hover:text-primary-300">
                   Forgot password?
-                </a>
+                </Link>
               </div>
               <input
                 id="password"

@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { createSession, setSessionCookieOnResponse } from "@/lib/auth";
 import { getAppBaseUrl } from "@/lib/app-url";
 import bcrypt from "bcryptjs";
+import { markEmailVerified } from "@/lib/auth-tokens";
 import crypto from "crypto";
 
 const PROVIDERS: Record<string, {
@@ -129,6 +130,8 @@ export async function GET(
         email: email.toLowerCase(),
         passwordHash,
       }).returning();
+      // The provider already verified this address.
+      await markEmailVerified(user.id);
     }
 
     // Create session

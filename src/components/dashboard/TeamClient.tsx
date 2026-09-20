@@ -39,6 +39,7 @@ export default function TeamClient() {
   const [invRole, setInvRole] = useState<Role>("member");
   const [sending, setSending] = useState(false);
   const [lastInviteLink, setLastInviteLink] = useState("");
+  const [lastEmailSent, setLastEmailSent] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // Team name editing
@@ -73,8 +74,9 @@ export default function TeamClient() {
       if (!res.ok) { setError(data.error || "Failed to send invite"); return; }
       setInvites((p) => [data, ...p]);
       setLastInviteLink(data.inviteLink);
+      setLastEmailSent(!!data.emailSent);
       setInvEmail("");
-      flash("Invite created!");
+      flash(data.emailSent ? "Invite emailed!" : "Invite created!");
     } finally {
       setSending(false);
     }
@@ -217,7 +219,7 @@ export default function TeamClient() {
                   </button>
                 </div>
               )}
-              {lastInviteLink && <p className="mt-1.5 text-[11px] text-slate-600">Share this link with your teammate — no email is sent automatically.</p>}
+              {lastInviteLink && <p className="mt-1.5 text-[11px] text-slate-600">{lastEmailSent ? "We emailed this invite. You can also share the link directly." : "We couldn't send the email — share this link with your teammate directly."}</p>}
             </div>
           )}
 
