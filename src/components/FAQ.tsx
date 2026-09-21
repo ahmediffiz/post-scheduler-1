@@ -30,7 +30,7 @@ const faqs = [
   },
   {
     q: "Is there a free trial?",
-    a: "Yes! Every plan comes with a 7-day free trial. No credit card required. You can explore all features, connect your channels, and schedule posts before deciding on a plan.",
+    a: "Yes! Every plan comes with a 14-day free trial. No credit card required. You can explore all features, connect your channels, and schedule posts before deciding on a plan.",
   },
   {
     q: "Can I manage multiple brands or clients from one account?",

@@ -9,13 +9,19 @@ const plans = [
     description: "For solo creators getting started",
     monthlyPrice: 9,
     yearlyPrice: 7,
+    savePercent: 22,
     features: [
-      "5 social channels",
+      "All 14 platforms supported",
+      "Connect up to 5 accounts across all platforms",
       "200 posts / month",
-      "AI text generation",
-      "10 AI images / month",
-      "Visual calendar",
-      "Basic analytics",
+      "AI text generation (captions & content)",
+      "Visual calendar, queue & posted history",
+      "Live previews",
+      "Per-platform captions & character limits",
+      "Delivery alerts when a post fails",
+      "Analytics",
+      "Uploads: images up to 20MB, videos up to 50MB",
+      "Team invites (up to 2 teammates)",
       "Email support",
     ],
     cta: "Start Free Trial",
@@ -26,15 +32,20 @@ const plans = [
     description: "For growing creators and small teams",
     monthlyPrice: 29,
     yearlyPrice: 23,
+    savePercent: 21,
     features: [
-      "15 social channels",
+      "All 14 platforms supported",
+      "Connect up to 15 accounts across all platforms",
       "Unlimited posts",
-      "AI text + image generation",
-      "50 AI images / month",
-      "5 AI videos / month",
-      "Team collaboration",
+      "AI text generation (captions & content)",
+      "Visual calendar, queue & posted history",
+      "Live previews",
+      "Per-platform captions & character limits",
+      "Delivery alerts when a post fails",
       "Advanced analytics",
-      "API access + webhooks",
+      "Uploads: images up to 20MB, videos up to 50MB",
+      "Team collaboration (unlimited members)",
+      "API access + webhooks (up to 10)",
       "Priority support",
     ],
     cta: "Start Free Trial",
@@ -45,14 +56,19 @@ const plans = [
     description: "For agencies and large teams",
     monthlyPrice: 59,
     yearlyPrice: 47,
+    savePercent: 20,
     features: [
-      "50 social channels",
+      "All 14 platforms supported",
+      "Connect up to 50 accounts across all platforms",
       "Unlimited posts",
-      "AI text + image + video",
-      "200 AI images / month",
-      "30 AI videos / month",
+      "AI text generation (captions & content)",
+      "Visual calendar, queue & posted history",
+      "Live previews",
+      "Per-platform captions & character limits",
+      "Delivery alerts when a post fails",
+      "Advanced analytics",
+      "Uploads: images up to 20MB, videos up to 50MB",
       "Unlimited team members",
-      "Custom brand workspaces",
       "Full API + unlimited webhooks",
       "Auto actions & recycling",
       "Dedicated account manager",
@@ -81,8 +97,8 @@ export default function Pricing() {
             <span className="gradient-text">pricing</span>
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-400">
-            Start free for 7 days. No credit card required. Pick the plan that
-            fits your needs.
+            Every plan includes all 14 platforms. Start with a 14-day free trial,
+            no credit card required.
           </p>
 
           {/* Toggle */}
@@ -113,7 +129,7 @@ export default function Pricing() {
             >
               Annual
               <span className="ml-1.5 rounded-full bg-accent-500/20 px-2 py-0.5 text-xs font-bold text-accent-400">
-                Save 20%
+                Save up to 22%
               </span>
             </span>
           </div>
@@ -151,11 +167,11 @@ export default function Pricing() {
                   ${annual ? plan.yearlyPrice : plan.monthlyPrice}
                 </span>
                 <span className="ml-1 text-slate-400">/mo</span>
-                {annual && (
-                  <p className="mt-1 text-xs text-slate-500">
-                    billed annually
-                  </p>
-                )}
+                <p className="mt-1 text-xs text-slate-500">
+                  {annual
+                    ? `billed annually ($${plan.yearlyPrice * 12}/yr) · save ${plan.savePercent}%`
+                    : "billed monthly"}
+                </p>
               </div>
 
               <ul className="mt-8 flex flex-1 flex-col gap-3">
@@ -179,6 +195,26 @@ export default function Pricing() {
             </div>
           ))}
         </div>
+
+        {/* Fine print */}
+        <ul className="mx-auto mt-10 max-w-3xl space-y-1.5 text-xs text-slate-500">
+          <li>
+            Every plan starts with a 14-day free trial. $0 today, no credit
+            card required, cancel anytime.
+          </li>
+          <li>
+            Each connected profile or channel counts as one account, and each
+            Facebook Page counts as one account.
+          </li>
+          <li>
+            X (Twitter) posts are metered because X charges per post. X is not
+            included in the free trial.
+          </li>
+          <li>
+            Annual plans are billed once per year. Monthly plans are billed
+            every month.
+          </li>
+        </ul>
       </div>
     </section>
   );

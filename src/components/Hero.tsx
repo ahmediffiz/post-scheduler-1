@@ -64,7 +64,7 @@ export default function Hero() {
         <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
           <Link href="/signup" className="btn-primary px-8 py-4 text-base">
             <Sparkles className="h-5 w-5" />
-            Start 7-Day Free Trial
+            Start 14-Day Free Trial
             <ArrowRight className="h-4 w-4" />
           </Link>
           <a href="#features" className="btn-secondary px-8 py-4 text-base">

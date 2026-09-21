@@ -20,7 +20,7 @@ const features = [
   "Visual calendar scheduling",
   "Comprehensive analytics",
   "Team collaboration",
-  "7-day free trial",
+  "14-day free trial",
 ];
 
 export default function SignupForm() {

@@ -35,7 +35,7 @@ export default function CTA() {
             </div>
 
             <p className="mt-6 text-sm text-slate-500">
-              No credit card required · 7-day free trial · Cancel anytime
+              No credit card required · 14-day free trial · Cancel anytime
             </p>
           </div>
         </div>
