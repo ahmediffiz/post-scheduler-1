@@ -12,7 +12,7 @@ const plans = [
     savePercent: 22,
     features: [
       "All 14 platforms supported",
-      "Connect up to 5 accounts across all platforms",
+      "Connect up to 10 accounts across all platforms",
       "200 posts / month",
       "AI text generation (captions & content)",
       "Visual calendar, queue & posted history",
@@ -35,7 +35,7 @@ const plans = [
     savePercent: 21,
     features: [
       "All 14 platforms supported",
-      "Connect up to 15 accounts across all platforms",
+      "Connect up to 25 accounts across all platforms",
       "Unlimited posts",
       "AI text generation (captions & content)",
       "Visual calendar, queue & posted history",
@@ -197,7 +197,7 @@ export default function Pricing() {
         </div>
 
         {/* Fine print */}
-        <ul className="mx-auto mt-10 max-w-3xl space-y-1.5 text-xs text-slate-500">
+        <ul className="mx-auto mt-10 max-w-3xl list-none space-y-1.5 text-center text-xs text-slate-500">
           <li>
             Every plan starts with a 14-day free trial. $0 today, no credit
             card required, cancel anytime.
