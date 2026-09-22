@@ -96,7 +96,7 @@ export function getPlatformOAuthConfig(platform: string): PlatformOAuthConfig | 
       clientSecret: env("PINTEREST_CLIENT_SECRET"),
       authUrl: "https://www.pinterest.com/oauth/",
       tokenUrl: "https://api.pinterest.com/v5/oauth/token",
-      scopes: "boards:read,pins:read,pins:write,user_accounts:read",
+      scopes: "boards:read,boards:write,pins:read,pins:write,user_accounts:read",
       userInfoUrl: "https://api.pinterest.com/v5/user_account",
       usePKCE: false,
       useBotToken: false,
