@@ -39,6 +39,11 @@ interface HashtagGroup {
   hashtags: string[];
 }
 
+interface PinterestBoard {
+  id: string;
+  name: string;
+}
+
 interface UploadedMedia {
   id: number;
   url: string;
@@ -79,6 +84,10 @@ export default function ComposeClient() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState("");
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
+  const [pinterestBoards, setPinterestBoards] = useState<PinterestBoard[] | null>(null);
+  const [pinterestBoardsError, setPinterestBoardsError] = useState<string | null>(null);
+  const [pinterestBoardId, setPinterestBoardId] = useState("");
+  const pinterestSelected = selectedPlatforms.includes("pinterest");
 
   // Fetch hashtag groups on mount
   useEffect(() => {
@@ -113,6 +122,40 @@ export default function ComposeClient() {
       .catch(() => {})
       .finally(() => setLoadingChannels(false));
   }, []);
+
+  // Pinterest pins must go on a board — load the account's boards the first
+  // time Pinterest is targeted and preselect the first one.
+  useEffect(() => {
+    if (!pinterestSelected || pinterestBoards !== null) return;
+    let cancelled = false;
+    fetch("/api/pinterest/boards")
+      .then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || `Couldn't load boards (${r.status})`);
+        return data.boards as PinterestBoard[];
+      })
+      .then((boards) => {
+        if (cancelled) return;
+        setPinterestBoards(boards);
+        setPinterestBoardsError(null);
+        setPinterestBoardId((prev) => prev || boards[0]?.id || "");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setPinterestBoards([]);
+        setPinterestBoardsError(err instanceof Error ? err.message : "Couldn't load boards");
+      });
+    return () => { cancelled = true; };
+  }, [pinterestSelected, pinterestBoards]);
+
+  const retryPinterestBoards = () => {
+    setPinterestBoardsError(null);
+    setPinterestBoards(null);
+  };
+
+  // Only sent when Pinterest is a target, so other platforms never see it.
+  const platformOptions = pinterestSelected && pinterestBoardId ? { pinterest: { boardId: pinterestBoardId } } : {};
+  const needsPinterestBoard = pinterestSelected && !pinterestBoardId;
 
   const handleAiGenerate = async () => {
     if (!aiPrompt.trim() || aiLoading) return;
@@ -275,6 +318,7 @@ export default function ComposeClient() {
 
   const handleSave = async (status: "draft" | "scheduled") => {
     if (!content.trim()) return;
+    if (status === "scheduled" && needsPinterestBoard) return;
     if (status === "scheduled" && !confirmMediaWarnings()) return;
     // The picker gives wall-clock time in the user's timezone; convert to a UTC instant.
     let scheduledUtc: string | null = null;
@@ -297,6 +341,7 @@ export default function ComposeClient() {
           scheduledAt: scheduledUtc,
           platforms: selectedPlatforms,
           mediaUrls: media.map((m) => m.url),
+          platformOptions,
         }),
       });
       setShowSuccess(status === "draft" ? "Saved as draft!" : "Post scheduled!");
@@ -313,7 +358,7 @@ export default function ComposeClient() {
   };
 
   const handlePublishNow = async () => {
-    if (!content.trim()) return;
+    if (!content.trim() || needsPinterestBoard) return;
     if (!confirmMediaWarnings()) return;
     setPublishing(true);
     setPublishResults(null);
@@ -327,6 +372,7 @@ export default function ComposeClient() {
           status: "draft",
           platforms: selectedPlatforms,
           mediaUrls: media.map((m) => m.url),
+          platformOptions,
         }),
       });
       const post = await createRes.json();
@@ -825,6 +871,58 @@ export default function ComposeClient() {
             )}
           </div>
 
+          {/* Pinterest board — only relevant when Pinterest is a target */}
+          {pinterestSelected && (
+            <div className="glow-card p-6">
+              <div className="mb-4 flex items-center gap-2">
+                <PlatformIcon platform="pinterest" size="sm" />
+                <h3 className="text-sm font-semibold text-white">Pinterest board</h3>
+              </div>
+              {pinterestBoards === null ? (
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Loading boards…
+                </div>
+              ) : pinterestBoardsError ? (
+                <div role="alert" className="text-xs text-red-400">
+                  <p>{pinterestBoardsError}</p>
+                  <button onClick={retryPinterestBoards} className="mt-2 font-medium text-primary-400 hover:text-primary-300">
+                    Try again
+                  </button>
+                </div>
+              ) : pinterestBoards.length === 0 ? (
+                <div role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
+                  <p>Your Pinterest account has no boards yet. Pins must be saved to a board.</p>
+                  <p className="mt-1">
+                    Create one on{" "}
+                    <a href="https://www.pinterest.com/" target="_blank" rel="noopener noreferrer" className="underline hover:text-amber-200">
+                      pinterest.com
+                    </a>
+                    , then{" "}
+                    <button onClick={retryPinterestBoards} className="font-medium underline hover:text-amber-200">
+                      refresh boards
+                    </button>
+                    .
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <select
+                    value={pinterestBoardId}
+                    onChange={(e) => setPinterestBoardId(e.target.value)}
+                    className="w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-sm text-white outline-none focus:border-primary-500/40 [color-scheme:dark]"
+                  >
+                    {pinterestBoards.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-2 text-xs text-slate-500">The pin will be saved to this board.</p>
+                </>
+              )}
+            </div>
+          )}
+
           {/* Media upload */}
           <div className="glow-card p-6">
             <h3 className="mb-4 text-sm font-semibold text-white">Media</h3>
@@ -900,6 +998,11 @@ export default function ComposeClient() {
 
           {/* Actions */}
           <div className="space-y-3">
+            {needsPinterestBoard && pinterestBoards !== null && (
+              <p className="text-center text-xs text-amber-400">
+                Pick a Pinterest board (or deselect Pinterest) to schedule or publish.
+              </p>
+            )}
             <button
               onClick={() => handleSave("draft")}
               disabled={saving || publishing || !content.trim()}
@@ -911,7 +1014,7 @@ export default function ComposeClient() {
             {scheduledAt && (
               <button
                 onClick={() => handleSave("scheduled")}
-                disabled={saving || publishing || !content.trim()}
+                disabled={saving || publishing || !content.trim() || needsPinterestBoard}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-sm font-semibold text-blue-400 transition-all hover:bg-blue-500/20 disabled:opacity-40"
               >
                 <Clock className="h-4 w-4" />
@@ -920,7 +1023,7 @@ export default function ComposeClient() {
             )}
             <button
               onClick={handlePublishNow}
-              disabled={saving || publishing || !content.trim()}
+              disabled={saving || publishing || !content.trim() || needsPinterestBoard}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-primary-600/25 transition-all hover:bg-primary-500 disabled:opacity-40"
             >
               {publishing ? (

@@ -1,0 +1,1 @@
+ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "platform_options" jsonb DEFAULT '{}'::jsonb NOT NULL;

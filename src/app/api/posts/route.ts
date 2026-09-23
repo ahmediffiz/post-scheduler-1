@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { posts, users } from "@/db/schema";
+import { parsePlatformOptions } from "@/lib/publish";
 import { desc, eq, and, gte } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
@@ -60,6 +61,7 @@ export async function POST(req: NextRequest) {
       scheduledAt,
       platforms: body.platforms || [],
       mediaUrls: body.mediaUrls || [],
+      platformOptions: parsePlatformOptions(body.platformOptions),
     })
     .returning();
   return NextResponse.json(newPost[0], { status: 201 });

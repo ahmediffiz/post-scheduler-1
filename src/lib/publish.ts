@@ -1,5 +1,5 @@
 import { db } from "@/db";
-import { posts, channels } from "@/db/schema";
+import { posts, channels, type PlatformOptions } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { triggerWebhooks } from "./webhooks";
 import { postTweet } from "./twitter";
@@ -17,6 +17,12 @@ import { postToReddit } from "./reddit";
 import { postToThreads } from "./threads";
 import { postToMedium } from "./medium";
 
+/** Keeps only the known, well-typed fields of a client-supplied platformOptions body. */
+export function parsePlatformOptions(input: unknown): PlatformOptions {
+  const boardId = (input as PlatformOptions | null | undefined)?.pinterest?.boardId;
+  return typeof boardId === "string" && boardId ? { pinterest: { boardId } } : {};
+}
+
 /**
  * Publishes to a single platform via its connected channel and returns the
  * platform's external post/record id when one is available. Throws on
@@ -27,7 +33,8 @@ export async function publishToPlatform(
   platform: string,
   channelId: number,
   text: string,
-  mediaUrls?: string[]
+  mediaUrls?: string[],
+  options: PlatformOptions = {}
 ): Promise<string | undefined> {
   switch (platform) {
     case "twitter": {
@@ -71,7 +78,7 @@ export async function publishToPlatform(
       return result.publishId;
     }
     case "pinterest": {
-      const result = await postToPinterest(channelId, text, mediaUrls);
+      const result = await postToPinterest(channelId, text, mediaUrls, options.pinterest?.boardId);
       return result.id;
     }
     case "reddit": {
@@ -132,7 +139,8 @@ export async function publishPostRecord(
         platform,
         channelRows[0].id,
         post.content,
-        post.mediaUrls.length > 0 ? post.mediaUrls : undefined
+        post.mediaUrls.length > 0 ? post.mediaUrls : undefined,
+        post.platformOptions
       );
       results[platform] = { success: true, externalId };
     } catch (err) {

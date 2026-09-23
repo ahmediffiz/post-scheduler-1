@@ -68,6 +68,8 @@ export const channels = pgTable("channels", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export type PlatformOptions = { pinterest?: { boardId?: string } };
+
 export const posts = pgTable("posts", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
@@ -79,6 +81,9 @@ export const posts = pgTable("posts", {
   platforms: jsonb("platforms").$type<string[]>().default([]).notNull(),
   mediaUrls: jsonb("media_urls").$type<string[]>().default([]).notNull(),
   publishedIds: jsonb("published_ids").$type<Record<string, string>>().default({}).notNull(),
+  // Per-platform publish settings chosen at compose time, keyed by platform,
+  // e.g. { pinterest: { boardId } }.
+  platformOptions: jsonb("platform_options").$type<PlatformOptions>().default({}).notNull(),
   publishError: text("publish_error"),
   queueOrder: integer("queue_order").default(0).notNull(),
   // Phase 3 fields

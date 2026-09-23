@@ -36,6 +36,7 @@ export async function processAutomations() {
           status: "draft",
           platforms: rule.platforms,
           mediaUrls: source.mediaUrls,
+          platformOptions: source.platformOptions,
           categoryId: source.categoryId,
         })
         .returning();

@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { posts } from "@/db/schema";
+import { parsePlatformOptions } from "@/lib/publish";
 import { eq, and } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
@@ -32,6 +33,7 @@ export async function PATCH(
       ...(body.status !== undefined && { status: body.status }),
       ...(scheduledAt !== undefined && { scheduledAt }),
       ...(body.platforms !== undefined && { platforms: body.platforms }),
+      ...(body.platformOptions !== undefined && { platformOptions: parsePlatformOptions(body.platformOptions) }),
       lastEditedBy: auth.userId,
       updatedAt: new Date(),
     })
