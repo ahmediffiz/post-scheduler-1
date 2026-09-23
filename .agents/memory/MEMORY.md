@@ -1,0 +1,1 @@
+- [GitHub CLI authentication](github-cli-auth.md) — the Replit GitHub OAuth connection works through the connector API but does not refresh local HTTPS Git credentials.
