@@ -25,7 +25,7 @@ export const MOCK_NAV_ITEMS = [
   { label: "Compose", icon: PenSquare },
   { label: "Queue", icon: ListOrdered },
   { label: "AI Assistant", icon: Bot },
-  { label: "Automation", icon: Zap },
+  { label: "Content Tools", icon: Zap },
   { label: "Analytics", icon: BarChart3 },
   { label: "Team", icon: UsersRound },
   { label: "Developer", icon: Code2 },

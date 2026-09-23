@@ -14,13 +14,13 @@ export default function CTA() {
 
           <div className="relative text-center">
             <h2 className="text-3xl font-bold text-white sm:text-4xl lg:text-5xl">
-              Ready to automate your
+              Ready to simplify your
               <br />
               <span className="gradient-text">social media?</span>
             </h2>
             <p className="mx-auto mt-6 max-w-xl text-lg text-slate-300">
               Join the creators, marketers, and agencies who use Scheduliz to
-              grow their social media presence on autopilot.
+              plan and publish their social media content in one place.
             </p>
 
             <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">

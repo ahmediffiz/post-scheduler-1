@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Scheduliz",
     short_name: "Scheduliz",
     description:
-      "AI-powered social media scheduling, automation, and analytics.",
+      "AI-powered social media scheduling, content planning, and analytics.",
     start_url: "/",
     display: "standalone",
     background_color: "#0f0a1e",

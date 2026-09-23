@@ -12,7 +12,7 @@ const personas = [
     icon: Sparkles,
     title: "Content Creators",
     description:
-      "Automate your posting schedule and focus on creating. Let AI draft and polish your captions, hashtags, and hooks for every platform.",
+      "Plan your posting schedule in advance and focus on creating. Let AI draft and polish your captions, hashtags, and hooks for every platform.",
     color: "from-purple-500/20 to-pink-500/20",
     borderColor: "hover:border-purple-500/30",
   },
@@ -36,7 +36,7 @@ const personas = [
     icon: Code2,
     title: "Developers",
     description:
-      "Build on top of Scheduliz with our REST API, webhooks, and SDK. Automate social posting from your CI/CD, CMS, or any event source.",
+      "Build on top of Scheduliz with our REST API, webhooks, and SDK. Create and schedule posts from your CI/CD, CMS, or any event source.",
     color: "from-orange-500/20 to-amber-500/20",
     borderColor: "hover:border-orange-500/30",
   },

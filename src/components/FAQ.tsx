@@ -18,11 +18,11 @@ const faqs = [
   },
   {
     q: "Does Scheduliz have a public API?",
-    a: "Yes! Every paid plan includes a REST API for creating posts, uploading media, and managing integrations. Webhooks are included from Pro and up. Combined with the public API, they let you trigger posts automatically from CI, a CMS, or any event source.",
+    a: "Yes! Every paid plan includes a REST API for creating posts, uploading media, and managing integrations. Webhooks are included from Pro and up. Combined with the public API, they let you create and schedule posts from CI, a CMS, or any event source.",
   },
   {
-    q: "Can I auto-repeat or recycle evergreen posts?",
-    a: "Yes. Any post can be set to repeat on a schedule, so your best-performing content keeps going out without you copy-pasting it. Pick the post, set the cadence (e.g., every 30 days), choose which channels, and Scheduliz handles the rest.",
+    q: "Can I recycle evergreen posts?",
+    a: "Yes. Any published post can be set to repeat on a schedule, so your best-performing content keeps going out without you copy-pasting it. Pick the post, set the cadence (e.g., every 30 days), and choose which channels — Scheduliz re-publishes your own post at those times.",
   },
   {
     q: "What analytics does Scheduliz provide?",

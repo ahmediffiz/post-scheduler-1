@@ -36,7 +36,7 @@ const navItems = [
   { label: "Compose", href: "/dashboard/compose", icon: PenSquare },
   { label: "Queue", href: "/dashboard/queue", icon: ListOrdered },
   { label: "AI Assistant", href: "/dashboard/ai", icon: Bot },
-  { label: "Automation", href: "/dashboard/automation", icon: Zap },
+  { label: "Content Tools", href: "/dashboard/automation", icon: Zap },
   { label: "Analytics", href: "/dashboard/analytics", icon: BarChart3 },
   { label: "Team", href: "/dashboard/team", icon: UsersRound },
   { label: "Developer", href: "/dashboard/developer", icon: Code2 },

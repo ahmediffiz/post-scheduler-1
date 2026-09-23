@@ -4,7 +4,6 @@ import {
   BarChart3,
   Users,
   Repeat,
-  Zap,
 } from "lucide-react";
 import DashboardPreview from "@/components/mockups/DashboardPreview";
 
@@ -64,13 +63,7 @@ const miniFeatures = [
     icon: Repeat,
     title: "Evergreen Recycling",
     description:
-      "Automatically repost your best content on a schedule. Set cadence, pick channels, and let it run.",
-  },
-  {
-    icon: Zap,
-    title: "Auto Actions",
-    description:
-      "Auto-like, auto-comment, and trigger actions when milestones are reached for maximum engagement.",
+      "Republish your own best-performing posts on a schedule you choose. Set the cadence and pick the channels.",
   },
 ];
 
@@ -140,7 +133,7 @@ export default function Features() {
         </div>
 
         {/* Mini features */}
-        <div className="mt-24 grid gap-6 sm:grid-cols-3">
+        <div className="mx-auto mt-24 grid max-w-3xl gap-6 sm:grid-cols-2">
           {miniFeatures.map((f) => (
             <div key={f.title} className="glow-card p-7 text-center">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500/20 to-purple-500/20">

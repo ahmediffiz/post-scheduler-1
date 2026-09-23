@@ -90,7 +90,7 @@ export default function AutomationClient() {
       setPublishedPosts(Array.isArray(posts) ? posts.filter((p: PublishedPost) => p.status === "published") : []);
       setChannels(Array.isArray(chans) ? chans.filter((c: Channel) => c.connected) : []);
     } catch {
-      flashError("Failed to load evergreen automations. Please refresh.");
+      flashError("Failed to load recycling rules. Please refresh.");
     } finally {
       setAutomationsLoading(false);
     }
@@ -121,15 +121,15 @@ export default function AutomationClient() {
       });
       const data = await res.json();
       if (!res.ok) {
-        flashError(data.error || "Failed to create automation.");
+        flashError(data.error || "Failed to create recycling rule.");
         return;
       }
       setAutomationsList(p => [data, ...p]);
       setEvgPostId("");
       setEvgPlatforms([]);
-      flash("Evergreen automation created!");
+      flash("Recycling rule created!");
     } catch {
-      flashError("Failed to create automation. Please try again.");
+      flashError("Failed to create recycling rule. Please try again.");
     } finally {
       setCreatingAutomation(false);
     }
@@ -139,14 +139,14 @@ export default function AutomationClient() {
     const prev = automationsList;
     setAutomationsList(p => p.map(a => a.id === id ? { ...a, enabled: !enabled } : a));
     const res = await fetch(`/api/automations/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: !enabled }) });
-    if (!res.ok) { setAutomationsList(prev); flashError("Failed to update automation."); }
+    if (!res.ok) { setAutomationsList(prev); flashError("Failed to update recycling rule."); }
   };
 
   const deleteAutomation = async (id: number) => {
     const prev = automationsList;
     setAutomationsList(p => p.filter(a => a.id !== id));
     const res = await fetch(`/api/automations/${id}`, { method: "DELETE" });
-    if (!res.ok) { setAutomationsList(prev); flashError("Failed to delete automation."); }
+    if (!res.ok) { setAutomationsList(prev); flashError("Failed to delete recycling rule."); }
   };
 
   const addTemplate = async () => {
@@ -232,7 +232,7 @@ export default function AutomationClient() {
       )}
 
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-white">Automation</h1>
+        <h1 className="text-2xl font-bold text-white">Content Tools</h1>
         <p className="mt-1 text-sm text-slate-400">Evergreen recycling, templates, time slots, RSS feeds, categories & bulk import.</p>
       </div>
 
@@ -250,7 +250,7 @@ export default function AutomationClient() {
         <div className="space-y-4">
           <div className="glow-card p-6">
             <h3 className="mb-1 text-sm font-semibold text-white">Recycle a Published Post</h3>
-            <p className="mb-4 text-xs text-slate-500">Pick a post that&apos;s already published, set a repeat cadence and channels, and Scheduliz will re-publish it automatically on that schedule.</p>
+            <p className="mb-4 text-xs text-slate-500">Pick a post that&apos;s already published, set a repeat cadence and channels, and Scheduliz will re-publish your own post on that schedule.</p>
 
             {automationsLoading ? (
               <div className="flex items-center gap-2 py-4 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading...</div>
@@ -286,7 +286,7 @@ export default function AutomationClient() {
                 )}
 
                 <button onClick={createAutomation} disabled={creatingAutomation || !evgPostId || evgPlatforms.length === 0} className="flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-primary-500 disabled:opacity-40">
-                  {creatingAutomation ? <Loader2 className="h-4 w-4 animate-spin" /> : <Repeat className="h-4 w-4" />} Create Automation
+                  {creatingAutomation ? <Loader2 className="h-4 w-4 animate-spin" /> : <Repeat className="h-4 w-4" />} Create Recycling Rule
                 </button>
               </>
             )}
@@ -308,7 +308,7 @@ export default function AutomationClient() {
               <button onClick={() => deleteAutomation(a.id)} className="shrink-0 text-red-400 hover:text-red-300"><Trash2 className="h-4 w-4" /></button>
             </div>
           ))}
-          {!automationsLoading && automationsList.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No evergreen automations yet.</p>}
+          {!automationsLoading && automationsList.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No recycling rules yet.</p>}
         </div>
       )}
 

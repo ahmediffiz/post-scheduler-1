@@ -8,7 +8,7 @@ const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 export const metadata: Metadata = {
   title: "Scheduliz – AI-Powered Social Media Scheduling Platform",
   description:
-    "Plan, generate, and schedule posts automatically to 14+ social media networks. AI-powered content creation, visual calendar, analytics, and team collaboration.",
+    "Plan, generate, and schedule posts for 14+ social media networks. AI-powered content creation, visual calendar, analytics, and team collaboration.",
   ...(process.env.GOOGLE_SITE_VERIFICATION
     ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } }
     : {}),

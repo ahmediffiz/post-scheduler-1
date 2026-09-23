@@ -15,7 +15,7 @@ import DashboardPreview from "@/components/mockups/DashboardPreview";
 const stats = [
   { value: "14+", label: "Platforms" },
   { value: "AI-Powered", label: "Content Creation" },
-  { value: "24/7", label: "Automated Scheduling" },
+  { value: "24/7", label: "Scheduled Publishing" },
 ];
 
 export default function Hero() {
@@ -43,19 +43,19 @@ export default function Hero() {
         <div className="flex justify-center">
           <div className="section-badge">
             <Zap className="h-3.5 w-3.5" />
-            <span>AI-Powered Social Media Automation</span>
+            <span>AI-Powered Social Media Scheduling</span>
           </div>
         </div>
 
         {/* Headline */}
         <h1 className="mx-auto mt-8 max-w-4xl text-center text-5xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-6xl lg:text-7xl">
-          Schedule &amp; automate your{" "}
+          Plan &amp; schedule your{" "}
           <span className="gradient-text">social media</span> with AI
         </h1>
 
         {/* Subheadline */}
         <p className="mx-auto mt-6 max-w-2xl text-center text-lg leading-relaxed text-slate-400">
-          Plan, generate, and schedule posts automatically to 14+ social media
+          Plan, generate, and schedule posts for 14+ social media
           networks. AI-powered content creation, visual calendar, analytics, and
           team collaboration — all in one place.
         </p>

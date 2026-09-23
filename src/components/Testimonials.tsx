@@ -15,8 +15,8 @@ export default function Testimonials() {
           Join our <span className="gradient-text">growing community</span>
         </h2>
         <p className="mx-auto mt-4 max-w-2xl text-slate-400">
-          Scheduliz is built for creators, marketers, and agencies who want their
-          social media on autopilot. Start free and see what it can do for you.
+          Scheduliz is built for creators, marketers, and agencies who want to plan
+          and publish their social media in one place. Start free and see what it can do for you.
         </p>
         <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
           <Link href="/signup" className="btn-primary px-8 py-4 text-base">

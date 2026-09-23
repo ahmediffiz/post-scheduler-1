@@ -70,7 +70,7 @@ const plans = [
       "Uploads: images up to 20MB, videos up to 50MB",
       "Unlimited team members",
       "Full API + unlimited webhooks",
-      "Auto actions & recycling",
+      "Content recycling (evergreen)",
       "Dedicated account manager",
     ],
     cta: "Start Free Trial",

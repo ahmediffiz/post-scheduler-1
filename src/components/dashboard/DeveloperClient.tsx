@@ -284,8 +284,8 @@ export default function DeveloperClient() {
         <div className="space-y-4">
           {[
             { name: "Zapier", desc: "Connect Scheduliz to 5,000+ apps. Trigger zaps on post events, create posts from other apps.", icon: "⚡", status: "Use Webhooks + API", color: "from-orange-500/20 to-amber-500/20" },
-            { name: "n8n", desc: "Self-hosted workflow automation. Use the HTTP Request node with your API key to create and manage posts.", icon: "🔧", status: "Use Webhooks + API", color: "from-emerald-500/20 to-teal-500/20" },
-            { name: "Make.com", desc: "Visual automation platform. Trigger scenarios with webhooks, create posts via HTTP module.", icon: "🔮", status: "Use Webhooks + API", color: "from-purple-500/20 to-pink-500/20" },
+            { name: "n8n", desc: "Self-hosted workflow builder. Use the HTTP Request node with your API key to create and manage posts.", icon: "🔧", status: "Use Webhooks + API", color: "from-emerald-500/20 to-teal-500/20" },
+            { name: "Make.com", desc: "Visual workflow platform. Trigger scenarios with webhooks, create posts via HTTP module.", icon: "🔮", status: "Use Webhooks + API", color: "from-purple-500/20 to-pink-500/20" },
             { name: "Browser Extension", desc: "Quickly schedule posts from any webpage. Share articles, quotes, or images directly to Scheduliz.", icon: "🌐", status: "Coming Soon", color: "from-blue-500/20 to-cyan-500/20" },
             { name: "Mobile App", desc: "Manage your social media on the go. Available for iOS and Android.", icon: "📱", status: "Coming Soon", color: "from-indigo-500/20 to-violet-500/20" },
           ].map(int => (
