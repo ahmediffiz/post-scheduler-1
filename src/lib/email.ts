@@ -14,6 +14,8 @@ export interface SendEmailInput {
   subject: string;
   html: string;
   text: string;
+  /** Where replies go (e.g. the person who filled in the contact form). */
+  replyTo?: string;
 }
 
 /** Never throws — email problems must not break the request that triggered them. */
@@ -34,6 +36,7 @@ export async function sendEmail(input: SendEmailInput): Promise<{ ok: boolean; e
         subject: input.subject,
         html: input.html,
         text: input.text,
+        ...(input.replyTo ? { reply_to: input.replyTo } : {}),
       }),
       signal: AbortSignal.timeout(8000),
     });
