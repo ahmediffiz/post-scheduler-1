@@ -1,3 +1,5 @@
+import { isFreeMode } from "@/lib/billing-mode";
+
 export interface PlanConfig {
   name: string;
   slug: string;
@@ -11,7 +13,10 @@ export interface PlanConfig {
   webhooks: number;
   apiAccess: boolean;
   features: string[];
-  // Lemon Squeezy variant IDs (set in env or configure in LS dashboard)
+  // Paddle price IDs (pri_...) — set via PADDLE_PRICE_<PLAN>_<MONTHLY|YEARLY> env vars
+  paddlePriceIdMonthly: string;
+  paddlePriceIdYearly: string;
+  // Lemon Squeezy variant IDs (legacy, inactive)
   lsVariantIdMonthly: string;
   lsVariantIdYearly: string;
 }
@@ -30,6 +35,8 @@ export const PLANS: Record<string, PlanConfig> = {
     teamMembers: 3,
     webhooks: 0,
     apiAccess: false,
+    paddlePriceIdMonthly: process.env.PADDLE_PRICE_STARTER_MONTHLY || "",
+    paddlePriceIdYearly: process.env.PADDLE_PRICE_STARTER_YEARLY || "",
     lsVariantIdMonthly: process.env.LS_STARTER_MONTHLY_VARIANT_ID || "",
     lsVariantIdYearly: process.env.LS_STARTER_YEARLY_VARIANT_ID || "",
     features: [
@@ -59,6 +66,8 @@ export const PLANS: Record<string, PlanConfig> = {
     teamMembers: -1,
     webhooks: 10,
     apiAccess: true,
+    paddlePriceIdMonthly: process.env.PADDLE_PRICE_PRO_MONTHLY || "",
+    paddlePriceIdYearly: process.env.PADDLE_PRICE_PRO_YEARLY || "",
     lsVariantIdMonthly: process.env.LS_PRO_MONTHLY_VARIANT_ID || "",
     lsVariantIdYearly: process.env.LS_PRO_YEARLY_VARIANT_ID || "",
     features: [
@@ -89,6 +98,8 @@ export const PLANS: Record<string, PlanConfig> = {
     teamMembers: -1,
     webhooks: -1,
     apiAccess: true,
+    paddlePriceIdMonthly: process.env.PADDLE_PRICE_BUSINESS_MONTHLY || "",
+    paddlePriceIdYearly: process.env.PADDLE_PRICE_BUSINESS_YEARLY || "",
     lsVariantIdMonthly: process.env.LS_BUSINESS_MONTHLY_VARIANT_ID || "",
     lsVariantIdYearly: process.env.LS_BUSINESS_YEARLY_VARIANT_ID || "",
     features: [
@@ -118,7 +129,15 @@ export function formatPrice(cents: number): string {
   return `$${(cents / 100).toFixed(0)}`;
 }
 
-/** Find plan by Lemon Squeezy variant ID */
+/** Find plan by Paddle price ID */
+export function getPlanByPaddlePriceId(priceId: string): PlanConfig | undefined {
+  if (!priceId) return undefined;
+  return Object.values(PLANS).find(
+    (p) => p.paddlePriceIdMonthly === priceId || p.paddlePriceIdYearly === priceId
+  );
+}
+
+/** Find plan by Lemon Squeezy variant ID (legacy) */
 export function getPlanByVariantId(variantId: string): PlanConfig | undefined {
   return Object.values(PLANS).find(
     (p) => p.lsVariantIdMonthly === variantId || p.lsVariantIdYearly === variantId
@@ -147,6 +166,8 @@ export function checkLimit(
   metric: "channels" | "postsPerMonth" | "aiImages" | "aiVideos" | "teamMembers" | "webhooks",
   currentUsage: number
 ): { allowed: boolean; limit: number; remaining: number } {
+  // Free mode (see billing-mode.ts): no plan limits are enforced.
+  if (isFreeMode()) return { allowed: true, limit: -1, remaining: -1 };
   const config = getPlanConfig(plan);
   const limit = config[metric];
   if (limit === -1) return { allowed: true, limit: -1, remaining: -1 };

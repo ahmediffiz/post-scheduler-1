@@ -2,21 +2,26 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { createCheckout, isLemonSqueezyConfigured } from "@/lib/lemonsqueezy";
-import { getPlanConfig } from "@/lib/plans";
+import { createCheckoutTransaction, getPaddleClientConfig } from "@/lib/paddle";
+import { isBillingLive } from "@/lib/billing-mode";
+import { PLANS } from "@/lib/plans";
 import { requireApiUser } from "@/lib/auth";
 import { getTeamContext } from "@/lib/team";
 
 /**
- * POST /api/billing/checkout
- * Creates a Lemon Squeezy checkout session and returns the URL. The plan
- * governs the whole team's limits, so only a team admin can start one, and
- * it's always billed to the team owner's account.
+ * POST /api/billing/checkout  { plan, billing: "monthly" | "yearly" }
+ *
+ * Creates a Paddle transaction and returns { transactionId, clientToken,
+ * environment }; the browser then opens the Paddle.js overlay with it. The
+ * plan governs the whole team's limits, so only a team admin can start one,
+ * and it's always billed to the team owner's account.
+ *
+ * Inactive (503) while billing isn't live — see src/lib/billing-mode.ts.
  */
 export async function POST(req: NextRequest) {
-  if (!isLemonSqueezyConfigured()) {
+  if (!isBillingLive()) {
     return NextResponse.json(
-      { error: "Lemon Squeezy not configured. Set LEMON_SQUEEZY_API_KEY and LEMON_SQUEEZY_STORE_ID." },
+      { error: "Checkout isn't available yet — Scheduliz is free during early access." },
       { status: 503 }
     );
   }
@@ -33,37 +38,29 @@ export async function POST(req: NextRequest) {
   if (!owner) return NextResponse.json({ error: "Team owner not found" }, { status: 404 });
 
   const { plan, billing } = await req.json();
-  if (!plan) {
-    return NextResponse.json({ error: "plan is required" }, { status: 400 });
+  const planConfig = typeof plan === "string" ? PLANS[plan] : undefined;
+  if (!planConfig) {
+    return NextResponse.json({ error: "A valid plan is required" }, { status: 400 });
   }
 
-  const planConfig = getPlanConfig(plan);
-  const variantId = billing === "yearly" ? planConfig.lsVariantIdYearly : planConfig.lsVariantIdMonthly;
-
-  if (!variantId) {
-    return NextResponse.json(
-      { error: `No Lemon Squeezy variant ID configured for ${plan} (${billing || "monthly"}). Set LS_${plan.toUpperCase()}_MONTHLY_VARIANT_ID env var.` },
-      { status: 400 }
-    );
+  const cycle = billing === "yearly" ? "YEARLY" : "MONTHLY";
+  const priceId = cycle === "YEARLY" ? planConfig.paddlePriceIdYearly : planConfig.paddlePriceIdMonthly;
+  if (!priceId) {
+    console.error(`Paddle price ID missing: set PADDLE_PRICE_${planConfig.slug.toUpperCase()}_${cycle}`);
+    return NextResponse.json({ error: "This plan isn't available for purchase yet." }, { status: 400 });
   }
-
-  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "localhost:3000";
-  const redirectUrl = `https://${host}/dashboard/billing?checkout=success`;
 
   try {
-    const checkoutUrl = await createCheckout({
-      variantId,
+    const { transactionId } = await createCheckoutTransaction({
+      priceId,
       userId: owner.id,
-      email: owner.email,
-      redirectUrl,
+      plan: planConfig.slug,
+      // Reuse the Paddle customer only when the stored id is a Paddle one (ctm_…).
+      paddleCustomerId: owner.lsCustomerId?.startsWith("ctm_") ? owner.lsCustomerId : null,
     });
-
-    return NextResponse.json({ checkoutUrl });
+    return NextResponse.json({ transactionId, ...getPaddleClientConfig() });
   } catch (error) {
     console.error("Checkout error:", error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Checkout failed" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Couldn't start checkout. Please try again." }, { status: 500 });
   }
 }

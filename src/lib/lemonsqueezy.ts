@@ -13,8 +13,13 @@ function headers() {
   };
 }
 
+/**
+ * LEGACY / INACTIVE — Scheduliz billing now runs on Paddle (see paddle.ts).
+ * Kept in place but off unless LEMON_SQUEEZY_ENABLED=true, so stale
+ * LEMON_SQUEEZY_* keys left in an environment can't reactivate it.
+ */
 export function isLemonSqueezyConfigured(): boolean {
-  return !!LS_API_KEY && !!LS_STORE_ID;
+  return process.env.LEMON_SQUEEZY_ENABLED === "true" && !!LS_API_KEY && !!LS_STORE_ID;
 }
 
 /**

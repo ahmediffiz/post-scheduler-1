@@ -54,6 +54,7 @@ interface UserInfo {
   lastName: string;
   email: string;
   plan: string;
+  planLabel: string;
   timezone: string;
 }
 
@@ -81,7 +82,7 @@ export default function DashboardShell({
 
   const initials = `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
   const displayName = `${user.firstName} ${user.lastName}`;
-  const planLabel = user.plan.charAt(0).toUpperCase() + user.plan.slice(1) + " Plan";
+  const planLabel = user.planLabel;
 
   return (
     <div className="flex h-screen overflow-hidden bg-surface">

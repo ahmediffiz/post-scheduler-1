@@ -8,6 +8,7 @@ import Testimonials from "@/components/Testimonials";
 import FAQ from "@/components/FAQ";
 import CTA from "@/components/CTA";
 import Footer from "@/components/Footer";
+import { isFreeMode } from "@/lib/billing-mode";
 
 export default function HomePage() {
   return (
@@ -18,7 +19,7 @@ export default function HomePage() {
         <Platforms />
         <WhoIsItFor />
         <Features />
-        <Pricing />
+        <Pricing freeMode={isFreeMode()} />
         <Testimonials />
         <FAQ />
         <CTA />

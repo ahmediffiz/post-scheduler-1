@@ -35,9 +35,9 @@ You must be at least 18 years old (or the legal age in your jurisdiction) to use
   },
   {
     title: "4. Subscription & Billing",
-    content: `Scheduliz offers paid subscription plans (Starter, Pro, Business) with different feature tiers. By subscribing:
+    content: `Scheduliz is currently in early access and is free to use. Paid subscription plans (Starter, Pro, Business) with different feature tiers will be introduced later, and we will give notice before any charge is made. When paid plans are available:
 
-• You authorize Lemon Squeezy (our payment processor) to charge your payment method on a recurring basis.
+• Payments are processed by Paddle, our payment provider and merchant of record. You authorize Paddle to charge your payment method on a recurring basis.
 • Subscriptions renew automatically unless canceled before the end of the billing period.
 • You can cancel, upgrade, or downgrade your plan at any time from the Billing page.
 • Refunds are handled on a case-by-case basis. Contact support within 14 days of a charge for refund requests.

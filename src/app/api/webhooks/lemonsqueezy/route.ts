@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { users, subscriptions, invoices } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { verifyWebhookSignature } from "@/lib/lemonsqueezy";
+import { verifyWebhookSignature, isLemonSqueezyConfigured } from "@/lib/lemonsqueezy";
 import { getPlanByVariantId } from "@/lib/plans";
 
 /**
@@ -19,16 +19,19 @@ import { getPlanByVariantId } from "@/lib/plans";
  * - order_created
  */
 export async function POST(req: NextRequest) {
+  // LEGACY / INACTIVE: billing runs on Paddle now (/api/webhooks/paddle).
+  // Off unless the LS integration is explicitly enabled and fully configured.
+  if (!isLemonSqueezyConfigured() || !process.env.LEMON_SQUEEZY_WEBHOOK_SECRET) {
+    return NextResponse.json({ error: "Lemon Squeezy integration is inactive" }, { status: 503 });
+  }
+
   const rawBody = await req.text();
   const signature = req.headers.get("x-signature") || "";
 
-  // Verify signature
-  if (process.env.LEMON_SQUEEZY_WEBHOOK_SECRET) {
-    const valid = verifyWebhookSignature(rawBody, signature);
-    if (!valid) {
-      console.error("Invalid Lemon Squeezy webhook signature");
-      return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
-    }
+  // Verify signature (always — the secret is guaranteed set above)
+  if (!verifyWebhookSignature(rawBody, signature)) {
+    console.error("Invalid Lemon Squeezy webhook signature");
+    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
   let event;

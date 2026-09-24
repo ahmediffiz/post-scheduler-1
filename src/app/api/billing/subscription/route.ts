@@ -5,7 +5,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { getTeamContext } from "@/lib/team";
 import { getPlanConfig } from "@/lib/plans";
-import { cancelSubscription, getCustomerPortalUrl, isLemonSqueezyConfigured } from "@/lib/lemonsqueezy";
+import { cancelPaddleSubscription, createCustomerPortalUrl } from "@/lib/paddle";
+import { isBillingLive } from "@/lib/billing-mode";
 
 /**
  * The team's plan is the account owner's `users.plan` — every member shares
@@ -23,10 +24,12 @@ export async function GET(req: NextRequest) {
   const subs = await db.select().from(subscriptions).where(eq(subscriptions.userId, ctx.ownerId)).orderBy(desc(subscriptions.createdAt)).limit(1);
   const plan = getPlanConfig(user.plan);
 
+  // Provider IDs live in the ls_* columns; Paddle ids are prefixed ctm_ / sub_.
   let portalUrl: string | null = null;
-  if (isLemonSqueezyConfigured() && subs[0]?.lsSubscriptionId) {
+  const paddleCustomerId = user.lsCustomerId?.startsWith("ctm_") ? user.lsCustomerId : null;
+  if (isBillingLive() && paddleCustomerId && ctx.role === "admin") {
     try {
-      portalUrl = await getCustomerPortalUrl(subs[0].lsSubscriptionId);
+      portalUrl = await createCustomerPortalUrl(paddleCustomerId, subs[0]?.lsSubscriptionId);
     } catch { /* ignore */ }
   }
 
@@ -35,7 +38,8 @@ export async function GET(req: NextRequest) {
     planConfig: plan,
     portalUrl,
     isAdmin: ctx.role === "admin",
-    lemonSqueezyConfigured: isLemonSqueezyConfigured(),
+    billingLive: isBillingLive(),
+    freeMode: !isBillingLive(),
     subscription: subs[0] ? {
       ...subs[0],
       currentPeriodStart: subs[0].currentPeriodStart?.toISOString() ?? null,
@@ -47,34 +51,20 @@ export async function GET(req: NextRequest) {
   });
 }
 
-/** Admin-only: upgrade plan (local simulation when Lemon Squeezy is not configured) */
-export async function POST(req: NextRequest) {
-  const auth = await requireApiUser(req);
-  if (auth instanceof NextResponse) return auth;
-
-  const { plan } = await req.json();
-  if (!plan) return NextResponse.json({ error: "plan required" }, { status: 400 });
-
-  const ctx = await getTeamContext(auth.userId);
-  if (ctx.role !== "admin") {
-    return NextResponse.json({ error: "Only team admins can change the plan" }, { status: 403 });
-  }
-
-  const planConfig = getPlanConfig(plan);
-  const now = new Date();
-  const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-
-  await db.update(users).set({ plan, billingCycleEnd: periodEnd, updatedAt: now }).where(eq(users.id, ctx.ownerId));
-
-  const [sub] = await db.insert(subscriptions).values({
-    userId: ctx.ownerId, plan, status: "active", priceMonthly: planConfig.priceMonthly,
-    currentPeriodStart: now, currentPeriodEnd: periodEnd,
-  }).returning();
-
-  return NextResponse.json({
-    success: true,
-    subscription: { ...sub, currentPeriodStart: now.toISOString(), currentPeriodEnd: periodEnd.toISOString(), createdAt: sub.createdAt.toISOString() },
-  });
+/**
+ * Plan changes only happen through Paddle checkout (POST /api/billing/checkout)
+ * and its webhook. This endpoint used to simulate an upgrade locally, which
+ * would hand out paid plans for free, so it now refuses.
+ */
+export async function POST() {
+  return NextResponse.json(
+    {
+      error: isBillingLive()
+        ? "Use checkout to change your plan."
+        : "Plans aren't available for purchase yet — Scheduliz is free during early access.",
+    },
+    { status: 400 }
+  );
 }
 
 /** Admin-only: cancel subscription */
@@ -88,19 +78,23 @@ export async function DELETE(req: NextRequest) {
   }
 
   const subs = await db.select().from(subscriptions).where(eq(subscriptions.userId, ctx.ownerId)).orderBy(desc(subscriptions.createdAt)).limit(1);
+  const paddleSubId = subs[0]?.lsSubscriptionId?.startsWith("sub_") ? subs[0].lsSubscriptionId : null;
 
-  if (isLemonSqueezyConfigured() && subs[0]?.lsSubscriptionId) {
-    try {
-      await cancelSubscription(subs[0].lsSubscriptionId);
-    } catch (err) {
-      console.error("LS cancel error:", err);
-    }
+  if (!isBillingLive() || !paddleSubId) {
+    return NextResponse.json({ error: "There's no active paid subscription to cancel." }, { status: 400 });
   }
 
-  if (subs.length) {
-    await db.update(subscriptions).set({ status: "canceled", canceledAt: new Date() }).where(eq(subscriptions.id, subs[0].id));
+  // Cancel at the end of the paid period; the customer keeps access until then.
+  // The subscription.canceled webhook downgrades the account when it takes effect.
+  try {
+    await cancelPaddleSubscription(paddleSubId);
+  } catch (err) {
+    console.error("Paddle cancel error:", err);
+    return NextResponse.json({ error: "Couldn't cancel the subscription. Try again or use Manage billing." }, { status: 502 });
   }
-  await db.update(users).set({ plan: "starter", updatedAt: new Date() }).where(eq(users.id, ctx.ownerId));
 
-  return NextResponse.json({ success: true, message: "Subscription canceled. Downgraded to Starter." });
+  return NextResponse.json({
+    success: true,
+    message: "Your subscription will cancel at the end of the current billing period.",
+  });
 }

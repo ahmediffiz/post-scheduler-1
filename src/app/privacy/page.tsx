@@ -16,7 +16,7 @@ const sections = [
 • **Social Media Credentials**: OAuth tokens for connected platforms (Twitter/X, Instagram, LinkedIn, Facebook, YouTube, TikTok, Pinterest, Reddit, Discord, Threads, Mastodon, Bluesky, Telegram, Medium). We store access tokens securely and never store your social media passwords.
 • **Content Data**: Posts you create, schedule, and publish through our platform, including text, images, and videos.
 • **Usage Data**: Pages visited, features used, posts scheduled, and interactions with the platform.
-• **Payment Information**: Billing details are processed securely by Lemon Squeezy. We do not store credit card numbers on our servers.`,
+• **Payment Information**: When paid plans are available, billing details are processed securely by our payment provider, Paddle. We do not store credit card numbers on our servers.`,
   },
   {
     title: "2. How We Use Your Information",
@@ -35,7 +35,7 @@ const sections = [
     content: `We do not sell your personal information. We share data only with:
 
 • **Social Media Platforms**: Your content is published to platforms you connect (e.g., Twitter, Instagram) via their official APIs.
-• **Payment Processor**: Lemon Squeezy processes your billing information securely.
+• **Payment Provider**: Paddle (our payment provider and merchant of record) processes your billing information securely when you subscribe to a paid plan.
 • **AI Provider**: Content you submit for AI generation is processed by Google Gemini. See Google's privacy policy for their data handling practices.
 • **Infrastructure Providers**: We use Vercel for hosting and Supabase for database services.
 • **Legal Requirements**: We may disclose information if required by law, subpoena, or court order.`,

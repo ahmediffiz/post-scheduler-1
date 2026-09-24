@@ -4,8 +4,9 @@ import { useState, useEffect } from "react";
 import {
   CreditCard, Check, Crown,
   Download, Copy, Users, Loader2, Gift, TrendingUp,
-  FileText, AlertCircle, Lock,
+  FileText, Lock, Sparkles,
 } from "lucide-react";
+import { openPaddleCheckout } from "@/lib/paddle-client";
 
 type Tab = "plan" | "usage" | "invoices" | "referrals";
 
@@ -15,8 +16,6 @@ interface Referral { id: number; referredEmail: string; status: string; commissi
 
 const PLAN_COLORS: Record<string, string> = { starter: "from-slate-500 to-slate-600", pro: "from-primary-500 to-purple-500", business: "from-amber-500 to-orange-500" };
 
-const LS_ENV_VARS = ["LEMON_SQUEEZY_API_KEY", "LEMON_SQUEEZY_STORE_ID", "LEMON_SQUEEZY_WEBHOOK_SECRET"];
-
 export default function BillingClient() {
   const [tab, setTab] = useState<Tab>("plan");
   const [subscription, setSubscription] = useState<Record<string, unknown> | null>(null);
@@ -24,7 +23,10 @@ export default function BillingClient() {
   const [invoicesList, setInvoicesList] = useState<Invoice[]>([]);
   const [referralData, setReferralData] = useState<Record<string, unknown> | null>(null);
   const [plans, setPlans] = useState<Record<string, unknown>[]>([]);
-  const [lsConfigured, setLsConfigured] = useState<boolean | null>(null);
+  // Free mode until the server says billing is live (see src/lib/billing-mode.ts).
+  // Default to free so nothing paid-looking flashes while loading.
+  const [billingLive, setBillingLive] = useState(false);
+  const [cycle, setCycle] = useState<"monthly" | "yearly">("yearly");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
@@ -35,7 +37,7 @@ export default function BillingClient() {
     fetch("/api/billing/usage").then(r => r.json()).then(d => setUsage(d.usage)).catch(() => {});
     fetch("/api/billing/invoices").then(r => r.json()).then(setInvoicesList).catch(() => {});
     fetch("/api/billing/referrals").then(r => r.json()).then(setReferralData).catch(() => {});
-    fetch("/api/billing/plans").then(r => r.json()).then(d => { setPlans(d.plans || []); setLsConfigured(!!d.lemonSqueezyConfigured); }).catch(() => {});
+    fetch("/api/billing/plans").then(r => r.json()).then(d => { setPlans(d.plans || []); setBillingLive(!!d.billingLive); }).catch(() => {});
   }, []);
 
   const flash = (msg: string) => { setSuccess(msg); setTimeout(() => setSuccess(""), 2500); };
@@ -44,46 +46,44 @@ export default function BillingClient() {
   const isAdmin = (subscription as Record<string, unknown>)?.isAdmin !== false;
 
   const changePlan = async (plan: string) => {
+    if (!billingLive) return;
     setLoading(true);
     setError("");
     try {
-      // Try Lemon Squeezy checkout first (identity is taken from the session server-side)
-      const checkoutRes = await fetch("/api/billing/checkout", {
+      // Server creates the Paddle transaction (identity comes from the session);
+      // the browser then opens the Paddle.js overlay with it.
+      const res = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan, billing: "monthly" }),
+        body: JSON.stringify({ plan, billing: cycle }),
       });
-      const checkoutData = await checkoutRes.json();
-
-      if (checkoutData.checkoutUrl) {
-        window.location.assign(checkoutData.checkoutUrl);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.transactionId) {
+        setError(data.error || "Couldn't start checkout");
         return;
       }
-      if (!checkoutRes.ok && checkoutRes.status === 403) {
-        setError(checkoutData.error);
-        return;
-      }
-
-      // Fallback: local simulation if LS not configured
-      const res = await fetch("/api/billing/subscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan }) });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error || "Failed to change plan"); return; }
-      setSubscription((prev: Record<string, unknown> | null) => ({ ...(prev || {}), plan, subscription: data.subscription }));
-      flash(`Upgraded to ${plan.charAt(0).toUpperCase() + plan.slice(1)}!`);
+      await openPaddleCheckout({
+        transactionId: data.transactionId,
+        clientToken: data.clientToken,
+        environment: data.environment,
+        // The webhook applies the plan; reload to pick it up.
+        onCompleted: () => window.location.assign("/dashboard/billing?checkout=success"),
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't start checkout");
     } finally {
       setLoading(false);
     }
   };
 
   const cancelSub = async () => {
-    if (!confirm("Cancel your subscription and downgrade to Starter?")) return;
+    if (!confirm("Cancel your subscription? You'll keep access until the end of the current billing period.")) return;
     setLoading(true);
     setError("");
     const res = await fetch("/api/billing/subscription", { method: "DELETE" });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { setError(data.error || "Failed to cancel"); setLoading(false); return; }
-    setSubscription((prev: Record<string, unknown> | null) => ({ ...(prev || {}), plan: "starter" }));
-    flash("Subscription canceled.");
+    flash(data.message || "Cancellation requested.");
     setLoading(false);
   };
 
@@ -113,26 +113,22 @@ export default function BillingClient() {
         <p className="mt-1 text-sm text-slate-400">Manage your plan, usage, invoices, and referrals.</p>
       </div>
 
-      {lsConfigured === false && (
-        <div className="mb-6 rounded-xl border border-amber-500/20 bg-amber-500/5 p-5">
+      {!billingLive && (
+        <div className="mb-6 rounded-xl border border-accent-500/20 bg-accent-500/5 p-5">
           <div className="flex items-start gap-3">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+            <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-accent-400" />
             <div>
-              <p className="text-sm font-semibold text-amber-400">Lemon Squeezy isn&apos;t configured yet</p>
+              <p className="text-sm font-semibold text-accent-400">Free during early access</p>
               <p className="mt-1 text-xs text-slate-400">
-                Set these environment variables to enable real checkout and subscription management. Until then, &quot;Upgrade&quot; simulates the plan change locally.
+                Every feature is unlocked for your whole team at no cost, with no plan limits. Paid plans will
+                launch later, and we&apos;ll give notice before anything is charged.
               </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {LS_ENV_VARS.map((v) => (
-                  <code key={v} className="rounded bg-black/30 px-2 py-1 text-[11px] text-amber-300">{v}</code>
-                ))}
-              </div>
             </div>
           </div>
         </div>
       )}
 
-      {!isAdmin && (
+      {billingLive && !isAdmin && (
         <div className="mb-6 flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-xs text-slate-400">
           <Lock className="h-3.5 w-3.5 shrink-0" /> Only team admins can change the plan or cancel the subscription. You can still view usage and invoices.
         </div>
@@ -157,16 +153,18 @@ export default function BillingClient() {
           <div className={`glow-card overflow-hidden p-6 bg-gradient-to-r ${PLAN_COLORS[currentPlan] || PLAN_COLORS.starter} bg-opacity-10`}>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-white/60">Current Plan</p>
-                <p className="mt-1 text-2xl font-bold text-white">{currentPlan.charAt(0).toUpperCase() + currentPlan.slice(1)}</p>
+                <p className="text-xs text-white/60">{billingLive ? "Current Plan" : "Your Plan"}</p>
+                <p className="mt-1 text-2xl font-bold text-white">
+                  {billingLive ? currentPlan.charAt(0).toUpperCase() + currentPlan.slice(1) : "Early Access — all features free"}
+                </p>
               </div>
               <div className="flex gap-2">
                 {isAdmin && typeof (subscription as Record<string, unknown>)?.portalUrl === "string" && (
                   <a href={(subscription as Record<string, unknown>).portalUrl as string} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-white/20 px-3 py-1.5 text-xs text-white/70 hover:bg-white/10">
-                    Manage on Lemon Squeezy
+                    Manage billing
                   </a>
                 )}
-                {isAdmin && currentPlan !== "starter" && (
+                {billingLive && isAdmin && currentPlan !== "starter" && (
                   <button onClick={cancelSub} disabled={loading} className="rounded-lg border border-red-500/20 px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/10 disabled:opacity-50">
                     Cancel Plan
                   </button>
@@ -175,19 +173,30 @@ export default function BillingClient() {
             </div>
           </div>
 
+          {billingLive && (
+            <div className="flex items-center gap-2">
+              {(["monthly", "yearly"] as const).map((c) => (
+                <button key={c} onClick={() => setCycle(c)} className={`rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${cycle === c ? "bg-primary-600/15 text-primary-400" : "text-slate-400 hover:bg-white/[0.04] hover:text-white"}`}>
+                  {c === "monthly" ? "Monthly" : "Annual (save ~20%)"}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Plan cards */}
           <div className="grid gap-4 lg:grid-cols-3">
             {plans.map((p) => {
               const slug = p.slug as string;
-              const isCurrent = slug === currentPlan;
+              const isCurrent = billingLive && slug === currentPlan;
               return (
                 <div key={slug} className={`glow-card p-6 ${isCurrent ? "border-primary-500/40 shadow-lg shadow-primary-500/10" : ""}`}>
                   {isCurrent && <span className="mb-3 inline-block rounded-full bg-primary-600 px-3 py-0.5 text-[10px] font-bold text-white">Current</span>}
                   <h3 className="text-xl font-bold text-white">{p.name as string}</h3>
                   <div className="mt-2">
-                    <span className="text-3xl font-extrabold text-white">{p.priceYearlyFormatted as string}</span>
+                    <span className="text-3xl font-extrabold text-white">{(cycle === "yearly" ? p.priceYearlyFormatted : p.priceMonthlyFormatted) as string}</span>
                     <span className="text-sm text-slate-400">/mo</span>
-                    <p className="mt-0.5 text-xs text-slate-500">billed annually</p>
+                    <p className="mt-0.5 text-xs text-slate-500">{cycle === "yearly" ? "billed annually" : "billed monthly"}</p>
+                    {!billingLive && <p className="mt-0.5 text-xs text-accent-400">Free during early access</p>}
                   </div>
                   <ul className="mt-5 space-y-2">
                     {(p.features as string[]).map((f: string) => (
@@ -198,10 +207,10 @@ export default function BillingClient() {
                   </ul>
                   <button
                     onClick={() => !isCurrent && changePlan(slug)}
-                    disabled={isCurrent || loading || !isAdmin}
-                    className={`mt-6 w-full rounded-xl py-2.5 text-sm font-semibold transition-all ${isCurrent ? "bg-white/[0.06] text-slate-500 cursor-default" : "bg-primary-600 text-white hover:bg-primary-500 shadow-lg shadow-primary-600/25 disabled:opacity-40"}`}
+                    disabled={isCurrent || loading || !isAdmin || !billingLive}
+                    className={`mt-6 w-full rounded-xl py-2.5 text-sm font-semibold transition-all ${isCurrent || !billingLive ? "bg-white/[0.06] text-slate-500 cursor-default" : "bg-primary-600 text-white hover:bg-primary-500 shadow-lg shadow-primary-600/25 disabled:opacity-40"}`}
                   >
-                    {loading ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : isCurrent ? "Current Plan" : `Upgrade to ${p.name as string}`}
+                    {loading ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : !billingLive ? "Free during early access" : isCurrent ? "Current Plan" : `Upgrade to ${p.name as string}`}
                   </button>
                 </div>
               );

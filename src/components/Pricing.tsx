@@ -78,7 +78,7 @@ const plans = [
   },
 ];
 
-export default function Pricing() {
+export default function Pricing({ freeMode = true }: { freeMode?: boolean }) {
   const [annual, setAnnual] = useState(true);
 
   return (
@@ -97,8 +97,9 @@ export default function Pricing() {
             <span className="gradient-text">pricing</span>
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-400">
-            Every plan includes all 14 platforms. Start with a 14-day free trial,
-            no credit card required.
+            {freeMode
+              ? "Every plan includes all 14 platforms. Scheduliz is free during early access — no credit card required."
+              : "Every plan includes all 14 platforms. Start with a 14-day free trial, no credit card required."}
           </p>
 
           {/* Toggle */}
@@ -190,7 +191,7 @@ export default function Pricing() {
                 }`}
               >
                 {plan.popular && <Sparkles className="h-4 w-4" />}
-                {plan.cta}
+                {freeMode ? "Free during early access" : plan.cta}
               </a>
             </div>
           ))}
@@ -198,10 +199,17 @@ export default function Pricing() {
 
         {/* Fine print */}
         <ul className="mx-auto mt-10 max-w-3xl list-none space-y-1.5 text-center text-xs text-slate-500">
-          <li>
-            Every plan starts with a 14-day free trial. $0 today, no credit
-            card required, cancel anytime.
-          </li>
+          {freeMode ? (
+            <li>
+              Early access: every feature is free for all accounts right now, with no plan limits. Paid plans at the
+              prices above will start later, and we&apos;ll give notice before anything is charged.
+            </li>
+          ) : (
+            <li>
+              Every plan starts with a 14-day free trial. $0 today, no credit
+              card required, cancel anytime.
+            </li>
+          )}
           <li>
             Each connected profile or channel counts as one account, and each
             Facebook Page counts as one account.

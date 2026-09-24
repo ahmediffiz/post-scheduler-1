@@ -19,7 +19,9 @@ export const users = pgTable("users", {
   avatarUrl: text("avatar_url"),
   plan: varchar("plan", { length: 50 }).default("starter").notNull(),
   role: varchar("role", { length: 20 }).default("admin").notNull(),
-  // Lemon Squeezy
+  // Payment-provider IDs. Column names are legacy (Lemon Squeezy); they now hold
+  // Paddle ids (ctm_… / sub_…) so no migration is needed. Same for the ls_*
+  // columns on subscriptions and invoices below.
   lsCustomerId: varchar("ls_customer_id", { length: 255 }),
   lsSubscriptionId: varchar("ls_subscription_id", { length: 255 }),
   billingCycleEnd: timestamp("billing_cycle_end"),

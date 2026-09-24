@@ -5,6 +5,7 @@ import VerifyEmailBanner from "@/components/dashboard/VerifyEmailBanner";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { isFreeMode } from "@/lib/billing-mode";
 
 /** Never throws: a lookup failure just hides the banner. */
 async function isEmailUnverified(userId: number): Promise<boolean> {
@@ -32,6 +33,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     lastName: user.lastName,
     email: user.email,
     plan: user.plan,
+    // Free mode: don't label people with a plan tier they aren't paying for.
+    planLabel: isFreeMode() ? "Early Access (Free)" : user.plan.charAt(0).toUpperCase() + user.plan.slice(1) + " Plan",
     timezone: user.timezone,
   };
 

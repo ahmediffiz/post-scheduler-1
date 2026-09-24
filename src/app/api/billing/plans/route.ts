@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
 import { PLANS, formatPrice } from "@/lib/plans";
-import { isLemonSqueezyConfigured } from "@/lib/lemonsqueezy";
+import { isBillingLive } from "@/lib/billing-mode";
 
 export async function GET() {
+  // Whitelist fields — payment-provider price/variant IDs stay server-side.
   const plans = Object.values(PLANS).map((p) => ({
-    ...p,
+    name: p.name,
+    slug: p.slug,
+    priceMonthly: p.priceMonthly,
+    priceYearly: p.priceYearly,
+    features: p.features,
     priceMonthlyFormatted: formatPrice(p.priceMonthly),
     priceYearlyFormatted: formatPrice(p.priceYearly),
   }));
-  return NextResponse.json({ plans, lemonSqueezyConfigured: isLemonSqueezyConfigured() });
+  const billingLive = isBillingLive();
+  return NextResponse.json({ plans, billingLive, freeMode: !billingLive });
 }
