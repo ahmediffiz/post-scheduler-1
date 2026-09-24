@@ -14,6 +14,7 @@ import {
   Smile,
   X,
   Check,
+  Minus,
   Upload,
   Loader2,
   Zap,
@@ -251,6 +252,17 @@ export default function ComposeClient() {
     setSelectedPlatforms((prev) =>
       prev.includes(p) ? prev.filter((x) => x !== p) : [...prev, p]
     );
+  };
+
+  const selectedCount = connectedPlatforms.filter((p) =>
+    selectedPlatforms.includes(p)
+  ).length;
+  const allSelected =
+    connectedPlatforms.length > 0 && selectedCount === connectedPlatforms.length;
+  const someSelected = selectedCount > 0 && !allSelected;
+
+  const toggleAllPlatforms = () => {
+    setSelectedPlatforms(allSelected ? [] : connectedPlatforms);
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -808,9 +820,30 @@ export default function ComposeClient() {
         <div className="space-y-6">
           {/* Platform selection */}
           <div className="glow-card p-6">
-            <h3 className="mb-4 text-sm font-semibold text-white">
-              Publish to
-            </h3>
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-white">Publish to</h3>
+              {!loadingChannels && connectedPlatforms.length > 0 && (
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={someSelected ? "mixed" : allSelected}
+                  onClick={toggleAllPlatforms}
+                  className="flex items-center gap-2 text-xs text-slate-400 transition-colors hover:text-slate-200"
+                >
+                  {allSelected ? "Deselect all" : "Select all"}
+                  <span
+                    className={`flex h-5 w-5 items-center justify-center rounded-md border transition-all ${
+                      allSelected || someSelected
+                        ? "border-primary-500 bg-primary-600"
+                        : "border-white/[0.15]"
+                    }`}
+                  >
+                    {allSelected && <Check className="h-3 w-3 text-white" />}
+                    {someSelected && <Minus className="h-3 w-3 text-white" />}
+                  </span>
+                </button>
+              )}
+            </div>
             {loadingChannels ? (
               <div className="flex items-center justify-center py-6 text-slate-500">
                 <Loader2 className="h-4 w-4 animate-spin" />
