@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { aiErrorResponse } from "@/lib/ai-errors";
 import { enhanceCaption, isAIConfigured } from "@/lib/ai";
 
 export async function POST(req: NextRequest) {
@@ -11,6 +12,6 @@ export async function POST(req: NextRequest) {
     const enhanced = await enhanceCaption(content, action);
     return NextResponse.json({ content: enhanced });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Failed" }, { status: 500 });
+    return aiErrorResponse(error);
   }
 }

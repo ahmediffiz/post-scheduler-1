@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { aiErrorResponse } from "@/lib/ai-errors";
 import { generatePost, isAIConfigured } from "@/lib/ai";
 
 export async function POST(req: NextRequest) {
@@ -11,6 +12,6 @@ export async function POST(req: NextRequest) {
     const content = await generatePost(prompt, platform || "twitter", tone || "professional");
     return NextResponse.json({ content });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Generation failed" }, { status: 500 });
+    return aiErrorResponse(error);
   }
 }

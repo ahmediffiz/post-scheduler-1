@@ -4,6 +4,23 @@ import { PLATFORM_LIMITS } from "./platforms";
 /** Gemini text model used for all AI features */
 export const GEMINI_MODEL = "gemini-3.6-flash";
 
+/**
+ * Lighter model tried when the main one is still overloaded after retries.
+ * Override with GEMINI_FALLBACK_MODEL; set it to an empty string to disable.
+ */
+const DEFAULT_FALLBACK_MODEL = "gemini-2.5-flash-lite";
+function getFallbackModel(): string {
+  const v = process.env.GEMINI_FALLBACK_MODEL;
+  return v === undefined ? DEFAULT_FALLBACK_MODEL : v.trim();
+}
+
+/** Retries on the main model after the first attempt; delays grow 0.8s → 1.6s. */
+const MAX_RETRIES = 2;
+const BASE_DELAY_MS = 800;
+
+export const AI_BUSY_MESSAGE = "The AI is busy right now — please try again in a moment.";
+export const AI_FAILED_MESSAGE = "Something went wrong with the AI. Please try again.";
+
 const NOT_CONFIGURED = "AI not configured. Add GEMINI_API_KEY to environment variables.";
 
 function getClient(): GoogleGenAI | null {
@@ -20,7 +37,40 @@ export function isAIConfigured(): boolean {
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
 /**
- * Single Gemini text-generation call. `messages` use OpenAI-style roles
+ * Thrown by generateText once retries/fallback are exhausted (or on a
+ * non-retryable failure). `message` is always safe to show to end users —
+ * the raw provider error is only logged server-side.
+ */
+export class AIError extends Error {
+  constructor(message: string, public readonly busy: boolean) {
+    super(message);
+    this.name = "AIError";
+  }
+}
+
+/** HTTP status from a Gemini SDK error, falling back to the JSON in its message. */
+function errorStatus(err: unknown): number | undefined {
+  const status = (err as { status?: unknown })?.status;
+  if (typeof status === "number") return status;
+  const msg = err instanceof Error ? err.message : String(err);
+  const m = msg.match(/"code"\s*:\s*(\d{3})/);
+  return m ? Number(m[1]) : undefined;
+}
+
+/** Temporary Gemini-side problems worth retrying: overload, rate limit, server error, network blips. */
+function isTransient(err: unknown): boolean {
+  const status = errorStatus(err);
+  if (status !== undefined) return [429, 500, 502, 503, 504].includes(status);
+  const msg = err instanceof Error ? err.message : String(err);
+  return /fetch failed|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|UNAVAILABLE/i.test(msg);
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Single Gemini text-generation call, with retry + backoff on transient errors
+ * (503/429/500…), then one attempt on a lighter fallback model.
+ * Throws AIError with a user-safe message — never the raw provider error. `messages` use OpenAI-style roles
  * ("assistant" is mapped to Gemini's "model"). Returns the trimmed text.
  */
 export async function generateText(opts: {
@@ -32,23 +82,57 @@ export async function generateText(opts: {
   const client = getClient();
   if (!client) throw new Error(NOT_CONFIGURED);
 
-  const res = await client.models.generateContent({
-    model: GEMINI_MODEL,
-    contents: opts.messages.map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }],
-    })),
-    config: {
-      systemInstruction: opts.system,
-      maxOutputTokens: opts.maxTokens,
-      temperature: opts.temperature,
-      // Gemini 3.x uses thinkingLevel (thinkingBudget is the legacy 2.5 knob).
-      // MINIMAL is the lowest level so the token budget goes to the visible answer.
-      thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-    },
-  });
+  const contents = opts.messages.map((m) => ({
+    role: m.role === "assistant" ? "model" : "user",
+    parts: [{ text: m.content }],
+  }));
 
-  return (res.text ?? "").trim();
+  const call = async (model: string, isFallback: boolean) => {
+    const res = await client.models.generateContent({
+      model,
+      contents,
+      config: {
+        systemInstruction: opts.system,
+        maxOutputTokens: opts.maxTokens,
+        temperature: opts.temperature,
+        // Gemini 3.x uses thinkingLevel (thinkingBudget is the legacy 2.5 knob).
+        // MINIMAL is the lowest level so the token budget goes to the visible answer.
+        // The fallback (2.5-family) doesn't accept thinkingLevel, so it's omitted there.
+        ...(isFallback ? {} : { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } }),
+      },
+    });
+    return (res.text ?? "").trim();
+  };
+
+  let lastError: unknown;
+  let busy = false;
+
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      return await call(GEMINI_MODEL, false);
+    } catch (err) {
+      lastError = err;
+      if (!isTransient(err)) break;
+      busy = true;
+      console.warn(`[AI] ${GEMINI_MODEL} attempt ${attempt + 1} failed (${errorStatus(err) ?? "network"})`);
+      if (attempt < MAX_RETRIES) await sleep(BASE_DELAY_MS * 2 ** attempt + Math.random() * 250);
+    }
+  }
+
+  // Still overloaded → try the lighter model once before giving up.
+  const fallback = getFallbackModel();
+  if (busy && fallback && fallback !== GEMINI_MODEL) {
+    try {
+      console.warn(`[AI] falling back to ${fallback}`);
+      return await call(fallback, true);
+    } catch (err) {
+      lastError = err;
+      console.warn(`[AI] fallback ${fallback} failed (${errorStatus(err) ?? "network"})`);
+    }
+  }
+
+  console.error("[AI] generation failed:", lastError);
+  throw new AIError(busy ? AI_BUSY_MESSAGE : AI_FAILED_MESSAGE, busy);
 }
 
 /** Models sometimes wrap JSON in ```json fences; strip them before parsing */

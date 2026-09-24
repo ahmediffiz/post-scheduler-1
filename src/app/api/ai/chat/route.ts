@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { aiErrorResponse } from "@/lib/ai-errors";
 import { chatAssistant, isAIConfigured } from "@/lib/ai";
 
 export async function POST(req: NextRequest) {
@@ -13,6 +14,6 @@ export async function POST(req: NextRequest) {
     const reply = await chatAssistant(messages);
     return NextResponse.json({ reply });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Failed" }, { status: 500 });
+    return aiErrorResponse(error);
   }
 }
