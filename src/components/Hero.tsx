@@ -7,6 +7,8 @@ import {
   BarChart3,
 } from "lucide-react";
 import Link from "next/link";
+import { billingCopy } from "@/lib/billing-copy";
+import { isFreeMode } from "@/lib/billing-mode";
 import DashboardPreview from "@/components/mockups/DashboardPreview";
 
 // Capability-based stats — real user/post counts are still too low to be a
@@ -64,7 +66,7 @@ export default function Hero() {
         <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
           <Link href="/signup" className="btn-primary px-8 py-4 text-base">
             <Sparkles className="h-5 w-5" />
-            Start 14-Day Free Trial
+            {billingCopy(isFreeMode()).heroButton}
             <ArrowRight className="h-4 w-4" />
           </Link>
           <a href="#features" className="btn-secondary px-8 py-4 text-base">
@@ -75,7 +77,7 @@ export default function Hero() {
 
         {/* Trust line */}
         <p className="mt-6 text-center text-sm text-slate-500">
-          No credit card required · Cancel anytime · Setup in 2 minutes
+          {billingCopy(isFreeMode()).heroTrustLine}
         </p>
 
         {/* Stats */}

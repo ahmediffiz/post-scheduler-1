@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { billingCopy } from "@/lib/billing-copy";
+import { isFreeMode } from "@/lib/billing-mode";
 import { CalendarDays, Sparkles, Users, Globe, BarChart3, Zap, ArrowRight } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -110,7 +112,7 @@ export default function AboutPage() {
           <h2 className="text-2xl font-bold text-white">Ready to get started?</h2>
           <p className="mt-3 text-slate-400">Join the creators who schedule smarter with Scheduliz.</p>
           <Link href="/signup" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary-600 px-8 py-3 text-sm font-semibold text-white shadow-lg shadow-primary-600/25 hover:bg-primary-500">
-            Start Free Trial <ArrowRight className="h-4 w-4" />
+            {billingCopy(isFreeMode()).ctaButton} <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </main>

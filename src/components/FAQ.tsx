@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { useBillingCopy } from "@/components/BillingCopyProvider";
+import type { BillingCopy } from "@/lib/billing-copy";
 
-const faqs = [
+const buildFaqs = (c: BillingCopy) => [
   {
     q: "Can I cross-post the same content to multiple platforms at once?",
     a: "Absolutely! That's the core of Scheduliz. Write a post once, pick your channels, and Scheduliz publishes to all of them at the time you choose. Each channel gets its own preview so you can tweak copy, media, or hashtags per platform before publishing.",
@@ -29,8 +31,8 @@ const faqs = [
     a: "Scheduliz shows per-channel and per-post analytics pulled from each network's official insights API. You'll see impressions, likes, comments, shares, reach, and engagement rate — all in one dashboard. Compare how the same post performed across different platforms.",
   },
   {
-    q: "Is there a free trial?",
-    a: "Yes! Every plan comes with a 14-day free trial. No credit card required. You can explore all features, connect your channels, and schedule posts before deciding on a plan.",
+    q: c.faqQuestion,
+    a: c.faqAnswer,
   },
   {
     q: "Can I manage multiple brands or clients from one account?",
@@ -68,6 +70,7 @@ function FaqItem({ q, a }: { q: string; a: string }) {
 }
 
 export default function FAQ() {
+  const faqs = buildFaqs(useBillingCopy());
   return (
     <section id="faq" className="relative py-24">
       <div className="relative mx-auto max-w-3xl px-6">

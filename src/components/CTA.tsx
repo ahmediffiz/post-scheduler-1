@@ -1,5 +1,7 @@
 import { ArrowRight, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { billingCopy } from "@/lib/billing-copy";
+import { isFreeMode } from "@/lib/billing-mode";
 
 export default function CTA() {
   return (
@@ -26,7 +28,7 @@ export default function CTA() {
             <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
               <Link href="/signup" className="btn-primary px-8 py-4 text-base">
                 <Sparkles className="h-5 w-5" />
-                Start Your Free Trial
+                {billingCopy(isFreeMode()).ctaButton}
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <a href="#features" className="btn-secondary px-8 py-4 text-base">
@@ -35,7 +37,7 @@ export default function CTA() {
             </div>
 
             <p className="mt-6 text-sm text-slate-500">
-              No credit card required · 14-day free trial · Cancel anytime
+              {billingCopy(isFreeMode()).ctaTrustLine}
             </p>
           </div>
         </div>

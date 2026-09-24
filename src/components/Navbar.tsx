@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useBillingCopy } from "@/components/BillingCopyProvider";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -19,6 +20,7 @@ const navLinks = [
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
+  const copy = useBillingCopy();
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-white/[0.06] bg-surface/80 backdrop-blur-xl">
@@ -58,7 +60,7 @@ export default function Navbar() {
           </Link>
           <Link href="/signup" className="btn-primary text-sm">
             <Sparkles className="h-4 w-4" />
-            Start Free Trial
+            {copy.ctaButton}
           </Link>
         </div>
 
@@ -100,7 +102,7 @@ export default function Navbar() {
                 onClick={() => setOpen(false)}
               >
                 <Sparkles className="h-4 w-4" />
-                Start Free Trial
+                {copy.ctaButton}
               </Link>
             </div>
           </div>

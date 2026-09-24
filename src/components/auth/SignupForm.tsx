@@ -6,6 +6,7 @@ import { getBrowserTimeZone } from "@/lib/timezone";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Sparkles } from "lucide-react";
+import { useBillingCopy } from "@/components/BillingCopyProvider";
 import { GoogleIcon, FacebookIcon, XTwitterIcon } from "@/components/icons/SocialIcons";
 
 const socialProviders = [
@@ -20,10 +21,10 @@ const features = [
   "Visual calendar scheduling",
   "Comprehensive analytics",
   "Team collaboration",
-  "14-day free trial",
 ];
 
 export default function SignupForm() {
+  const billing = useBillingCopy();
   const searchParams = useSearchParams();
   const error = searchParams.get("error");
   // Detected from the browser (never guessed from country); stored on the profile at signup.
@@ -73,7 +74,7 @@ export default function SignupForm() {
             their social media presence.
           </p>
           <ul className="mt-8 space-y-3">
-            {features.map((f) => (
+            {[...features, billing.signupBullet].map((f) => (
               <li key={f} className="flex items-center gap-3 text-sm text-slate-300">
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-500/20">
                   <Check className="h-3 w-3 text-accent-400" />

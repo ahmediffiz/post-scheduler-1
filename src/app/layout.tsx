@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Script from "next/script";
 import "./globals.css";
+import { BillingCopyProvider } from "@/components/BillingCopyProvider";
+import { billingCopy } from "@/lib/billing-copy";
+import { isFreeMode } from "@/lib/billing-mode";
 
 const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 
@@ -18,7 +21,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body className="antialiased">
-        {children}
+        <BillingCopyProvider copy={billingCopy(isFreeMode())}>{children}</BillingCopyProvider>
         {GA_MEASUREMENT_ID && (
           <>
             <Script

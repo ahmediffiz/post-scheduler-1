@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 const sections = [
   {
     title: "1. Acceptance of Terms",
-    content: `By creating an account or using Scheduliz ("the Service"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, do not use the Service. These Terms apply to all users, including free trial users, paying subscribers, and team members.`,
+    content: `By creating an account or using Scheduliz ("the Service"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree to these Terms, do not use the Service. These Terms apply to all users, including free early-access users, paying subscribers, and team members.`,
   },
   {
     title: "2. Description of Service",

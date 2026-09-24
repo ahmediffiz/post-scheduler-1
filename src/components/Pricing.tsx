@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, Sparkles, Zap } from "lucide-react";
+import { useBillingCopy } from "@/components/BillingCopyProvider";
 
 const plans = [
   {
@@ -24,7 +25,6 @@ const plans = [
       "Team invites (up to 2 teammates)",
       "Email support",
     ],
-    cta: "Start Free Trial",
     popular: false,
   },
   {
@@ -48,7 +48,6 @@ const plans = [
       "API access + webhooks (up to 10)",
       "Priority support",
     ],
-    cta: "Start Free Trial",
     popular: true,
   },
   {
@@ -73,12 +72,12 @@ const plans = [
       "Content recycling (evergreen)",
       "Dedicated account manager",
     ],
-    cta: "Start Free Trial",
     popular: false,
   },
 ];
 
-export default function Pricing({ freeMode = true }: { freeMode?: boolean }) {
+export default function Pricing() {
+  const copy = useBillingCopy();
   const [annual, setAnnual] = useState(true);
 
   return (
@@ -97,9 +96,7 @@ export default function Pricing({ freeMode = true }: { freeMode?: boolean }) {
             <span className="gradient-text">pricing</span>
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-slate-400">
-            {freeMode
-              ? "Every plan includes all 14 platforms. Scheduliz is free during early access — no credit card required."
-              : "Every plan includes all 14 platforms. Start with a 14-day free trial, no credit card required."}
+            {copy.pricingSubtitle}
           </p>
 
           {/* Toggle */}
@@ -191,7 +188,7 @@ export default function Pricing({ freeMode = true }: { freeMode?: boolean }) {
                 }`}
               >
                 {plan.popular && <Sparkles className="h-4 w-4" />}
-                {freeMode ? "Free during early access" : plan.cta}
+                {copy.pricingCardButton}
               </a>
             </div>
           ))}
@@ -199,25 +196,12 @@ export default function Pricing({ freeMode = true }: { freeMode?: boolean }) {
 
         {/* Fine print */}
         <ul className="mx-auto mt-10 max-w-3xl list-none space-y-1.5 text-center text-xs text-slate-500">
-          {freeMode ? (
-            <li>
-              Early access: every feature is free for all accounts right now, with no plan limits. Paid plans at the
-              prices above will start later, and we&apos;ll give notice before anything is charged.
-            </li>
-          ) : (
-            <li>
-              Every plan starts with a 14-day free trial. $0 today, no credit
-              card required, cancel anytime.
-            </li>
-          )}
+          <li>{copy.pricingFinePrint}</li>
           <li>
             Each connected profile or channel counts as one account, and each
             Facebook Page counts as one account.
           </li>
-          <li>
-            X (Twitter) posts are metered because X charges per post. X is not
-            included in the free trial.
-          </li>
+          {copy.pricingXNote && <li>{copy.pricingXNote}</li>}
           <li>
             Annual plans are billed once per year. Monthly plans are billed
             every month.

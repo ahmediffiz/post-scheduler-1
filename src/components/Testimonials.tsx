@@ -1,5 +1,7 @@
 import { ArrowRight, Rocket } from "lucide-react";
 import Link from "next/link";
+import { billingCopy } from "@/lib/billing-copy";
+import { isFreeMode } from "@/lib/billing-mode";
 
 export default function Testimonials() {
   return (
@@ -20,7 +22,7 @@ export default function Testimonials() {
         </p>
         <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
           <Link href="/signup" className="btn-primary px-8 py-4 text-base">
-            Start Your Free Trial
+            {billingCopy(isFreeMode()).ctaButton}
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
