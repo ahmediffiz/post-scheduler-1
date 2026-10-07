@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exchangeOAuthCode } from "@/lib/social-auth";
 import { getAppBaseUrl } from "@/lib/app-url";
+import { MetaConnectError } from "@/lib/meta-connect";
 
 export async function GET(
   req: NextRequest,
@@ -33,9 +34,11 @@ export async function GET(
     );
   } catch (err) {
     console.error(`${platform} callback error:`, err);
-    const code = err instanceof Error && err.message === "channel_limit_reached"
-      ? "channel_limit_reached"
-      : `${platform}_callback_failed`;
+    const code = err instanceof MetaConnectError
+      ? err.code
+      : err instanceof Error && err.message === "channel_limit_reached"
+        ? "channel_limit_reached"
+        : `${platform}_callback_failed`;
     return NextResponse.redirect(`${baseUrl}/dashboard/channels?error=${code}`);
   }
 }

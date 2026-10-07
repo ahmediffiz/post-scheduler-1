@@ -4,6 +4,7 @@ import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { createSession, setSessionCookieOnResponse } from "@/lib/auth";
 import { getAppBaseUrl } from "@/lib/app-url";
+import { GRAPH_BASE_URL } from "@/lib/meta-graph";
 import bcrypt from "bcryptjs";
 import { markEmailVerified } from "@/lib/auth-tokens";
 import crypto from "crypto";
@@ -21,8 +22,8 @@ const PROVIDERS: Record<string, {
   facebook: {
     clientId: process.env.FACEBOOK_CLIENT_ID || "",
     clientSecret: process.env.FACEBOOK_CLIENT_SECRET || "",
-    tokenUrl: "https://graph.facebook.com/v19.0/oauth/access_token",
-    userInfoUrl: "https://graph.facebook.com/me?fields=id,name,email,first_name,last_name,picture",
+    tokenUrl: `${GRAPH_BASE_URL}/oauth/access_token`,
+    userInfoUrl: `${GRAPH_BASE_URL}/me?fields=id,name,email,first_name,last_name,picture`,
   },
   twitter: {
     clientId: process.env.TWITTER_CLIENT_ID || "",

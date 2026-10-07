@@ -16,6 +16,7 @@ import { postToPinterest } from "./pinterest";
 import { postToReddit } from "./reddit";
 import { postToThreads } from "./threads";
 import { postToMedium } from "./medium";
+import { metaChannelNeedsReconnect } from "./meta-graph";
 
 /** Keeps only the known, well-typed fields of a client-supplied platformOptions body. */
 export function parsePlatformOptions(input: unknown): PlatformOptions {
@@ -127,17 +128,22 @@ export async function publishPostRecord(
             eq(channels.connected, true),
             ...(post.userId ? [eq(channels.userId, post.userId)] : [])
           )
-        )
-        .limit(1);
+        );
 
       if (!channelRows.length) {
         results[platform] = { success: false, error: `No connected ${platform} account` };
         continue;
       }
 
+      // Prefer a usable channel over a legacy Facebook/Instagram row still
+      // missing its Page/IG ids; if only broken rows exist, publishing one
+      // surfaces the specific reconnect message.
+      const channel =
+        channelRows.find((c) => !metaChannelNeedsReconnect(c.platform, c.metadata)) ?? channelRows[0];
+
       const externalId = await publishToPlatform(
         platform,
-        channelRows[0].id,
+        channel.id,
         post.content,
         post.mediaUrls.length > 0 ? post.mediaUrls : undefined,
         post.platformOptions

@@ -22,6 +22,8 @@ interface Channel {
   avatarUrl: string | null;
   connected: boolean;
   followers: number;
+  /** Connected but missing the ids publishing needs (e.g. no Facebook Page / Instagram account). */
+  needsReconnect?: boolean;
   createdAt: string;
 }
 
@@ -248,10 +250,20 @@ export default function ChannelsClient({
                   </p>
                   <p className="text-[10px] text-slate-500">Followers</p>
                 </div>
-                <span className="flex items-center gap-1 rounded-full bg-accent-500/15 px-2.5 py-1 text-[11px] font-medium text-accent-400">
-                  <span className="h-1.5 w-1.5 rounded-full bg-accent-400" />
-                  Connected
-                </span>
+                {ch.needsReconnect ? (
+                  <button
+                    onClick={() => startConnect(ch.platform)}
+                    className="flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-400 hover:bg-amber-500/25"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                    Needs reconnection
+                  </button>
+                ) : (
+                  <span className="flex items-center gap-1 rounded-full bg-accent-500/15 px-2.5 py-1 text-[11px] font-medium text-accent-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-accent-400" />
+                    Connected
+                  </span>
+                )}
               </div>
             </div>
           ))}

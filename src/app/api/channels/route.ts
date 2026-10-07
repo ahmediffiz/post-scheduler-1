@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { getAccountOwnerId } from "@/lib/team";
 import { assertWithinLimit, PlanLimitError } from "@/lib/plans";
+import { toPublicChannel } from "@/lib/channel-serialize";
 
 export async function GET(req: NextRequest) {
   const auth = await requireApiUser(req);
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
     .select()
     .from(channels)
     .where(eq(channels.userId, ownerId));
-  return NextResponse.json(all);
+  return NextResponse.json(all.map(toPublicChannel));
 }
 
 export async function POST(req: NextRequest) {
@@ -47,5 +48,5 @@ export async function POST(req: NextRequest) {
       followers: body.followers ?? 0,
     })
     .returning();
-  return NextResponse.json(newChannel[0], { status: 201 });
+  return NextResponse.json(toPublicChannel(newChannel[0]), { status: 201 });
 }

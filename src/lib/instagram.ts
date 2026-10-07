@@ -1,22 +1,53 @@
 import { db } from "@/db";
 import { channels } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { getPublicMediaUrl } from "./media";
+import { getMimeType, getPublicMediaUrl } from "./media";
+import { graphGet, graphPost, NO_FACEBOOK_PAGE_MESSAGE, NO_INSTAGRAM_ACCOUNT_MESSAGE } from "./meta-graph";
+
+const CONTAINER_POLL_INTERVAL_MS = 5_000;
+const CONTAINER_POLL_TIMEOUT_MS = 3 * 60_000;
 
 async function getInstagramAccount(channelId: number) {
   const [channel] = await db.select().from(channels).where(eq(channels.id, channelId)).limit(1);
+  const pageId = channel?.metadata?.pageId;
   const igUserId = channel?.metadata?.igUserId;
   const pageAccessToken = channel?.metadata?.pageAccessToken;
-  if (!igUserId || !pageAccessToken) {
-    throw new Error("No Instagram Business account linked to this channel — reconnect it");
-  }
+  if (!pageId || !pageAccessToken) throw new Error(NO_FACEBOOK_PAGE_MESSAGE);
+  if (!igUserId) throw new Error(NO_INSTAGRAM_ACCOUNT_MESSAGE);
   return { igUserId, pageAccessToken };
 }
 
+function isVideoUrl(url: string): boolean {
+  try {
+    return getMimeType(new URL(url).pathname).startsWith("video/");
+  } catch {
+    return getMimeType(url).startsWith("video/");
+  }
+}
+
+/** Video containers process asynchronously — wait until Instagram reports FINISHED before publishing. */
+async function waitForContainer(containerId: string, accessToken: string) {
+  const deadline = Date.now() + CONTAINER_POLL_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const { status_code, status } = await graphGet<{ status_code?: string; status?: string }>(
+      `/${containerId}`,
+      { fields: "status_code,status", access_token: accessToken },
+      "Instagram container status"
+    );
+    if (status_code === "FINISHED") return;
+    if (status_code === "ERROR" || status_code === "EXPIRED") {
+      throw new Error(`Instagram could not process the video (${status_code}${status ? `: ${status}` : ""})`);
+    }
+    await new Promise((r) => setTimeout(r, CONTAINER_POLL_INTERVAL_MS));
+  }
+  throw new Error("Instagram is still processing the video — try publishing again in a few minutes");
+}
+
 /**
- * Publishes a single image post to Instagram via the two-step Content
- * Publishing API: create a media container, then publish it. Instagram has
- * no text-only post type, so this requires at least one image.
+ * Publishes a single image or video (as a Reel) to Instagram via the
+ * two-step Content Publishing API: create a media container, then publish
+ * it, both with the linked Page's access token. Instagram has no text-only
+ * post type, so this requires at least one media file.
  */
 export async function postToInstagram(channelId: number, text: string, mediaUrls?: string[]) {
   if (!mediaUrls || mediaUrls.length === 0) {
@@ -24,32 +55,22 @@ export async function postToInstagram(channelId: number, text: string, mediaUrls
   }
   const { igUserId, pageAccessToken } = await getInstagramAccount(channelId);
 
-  const containerRes = await fetch(`https://graph.facebook.com/v19.0/${igUserId}/media`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      image_url: getPublicMediaUrl(mediaUrls[0]),
-      caption: text,
-      access_token: pageAccessToken,
-    }),
-  });
-  if (!containerRes.ok) {
-    const err = await containerRes.text();
-    console.error("Instagram media container failed:", err);
-    throw new Error(`Instagram post failed (${containerRes.status}): ${err.slice(0, 300)}`);
-  }
-  const { id: creationId } = await containerRes.json();
+  const mediaUrl = getPublicMediaUrl(mediaUrls[0]);
+  const isVideo = isVideoUrl(mediaUrl);
 
-  const publishRes = await fetch(`https://graph.facebook.com/v19.0/${igUserId}/media_publish`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ creation_id: creationId, access_token: pageAccessToken }),
-  });
-  if (!publishRes.ok) {
-    const err = await publishRes.text();
-    console.error("Instagram publish failed:", err);
-    throw new Error(`Instagram publish failed (${publishRes.status}): ${err.slice(0, 300)}`);
-  }
+  const { id: creationId } = await graphPost<{ id: string }>(
+    `/${igUserId}/media`,
+    isVideo
+      ? { media_type: "REELS", video_url: mediaUrl, caption: text, access_token: pageAccessToken }
+      : { image_url: mediaUrl, caption: text, access_token: pageAccessToken },
+    "Instagram media container"
+  );
 
-  return publishRes.json() as Promise<{ id: string }>;
+  if (isVideo) await waitForContainer(creationId, pageAccessToken);
+
+  return graphPost<{ id: string }>(
+    `/${igUserId}/media_publish`,
+    { creation_id: creationId, access_token: pageAccessToken },
+    "Instagram publish"
+  );
 }

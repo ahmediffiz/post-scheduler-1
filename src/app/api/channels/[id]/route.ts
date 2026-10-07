@@ -4,6 +4,7 @@ import { eq, and } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { getAccountOwnerId } from "@/lib/team";
+import { toPublicChannel } from "@/lib/channel-serialize";
 
 export async function PATCH(
   req: NextRequest,
@@ -44,7 +45,7 @@ export async function PATCH(
   if (!updated.length) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
-  return NextResponse.json(updated[0]);
+  return NextResponse.json(toPublicChannel(updated[0]));
 }
 
 export async function DELETE(

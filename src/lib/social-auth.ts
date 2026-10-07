@@ -4,6 +4,8 @@ import { channels, oauthStates, users } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { getAccountOwnerId } from "@/lib/team";
 import { assertWithinLimit, PlanLimitError } from "@/lib/plans";
+import { GRAPH_API_VERSION, GRAPH_BASE_URL } from "@/lib/meta-graph";
+import { connectMetaAccounts } from "@/lib/meta-connect";
 
 /**
  * Centralized multi-platform OAuth configuration.
@@ -62,10 +64,10 @@ export function getPlatformOAuthConfig(platform: string): PlatformOAuthConfig | 
     facebook: {
       clientId: env("FACEBOOK_CLIENT_ID"),
       clientSecret: env("FACEBOOK_CLIENT_SECRET"),
-      authUrl: "https://www.facebook.com/v19.0/dialog/oauth",
-      tokenUrl: "https://graph.facebook.com/v19.0/oauth/access_token",
+      authUrl: `https://www.facebook.com/${GRAPH_API_VERSION}/dialog/oauth`,
+      tokenUrl: `${GRAPH_BASE_URL}/oauth/access_token`,
       scopes: "pages_manage_posts,pages_read_engagement,pages_show_list,public_profile",
-      userInfoUrl: "https://graph.facebook.com/me?fields=id,name,picture",
+      userInfoUrl: `${GRAPH_BASE_URL}/me?fields=id,name,picture`,
       usePKCE: false,
       useBotToken: false,
     },
@@ -74,10 +76,10 @@ export function getPlatformOAuthConfig(platform: string): PlatformOAuthConfig | 
       // reuses the same Facebook app credentials rather than a separate app.
       clientId: env("FACEBOOK_CLIENT_ID"),
       clientSecret: env("FACEBOOK_CLIENT_SECRET"),
-      authUrl: "https://www.facebook.com/v19.0/dialog/oauth",
-      tokenUrl: "https://graph.facebook.com/v19.0/oauth/access_token",
+      authUrl: `https://www.facebook.com/${GRAPH_API_VERSION}/dialog/oauth`,
+      tokenUrl: `${GRAPH_BASE_URL}/oauth/access_token`,
       scopes: "instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement",
-      userInfoUrl: "https://graph.facebook.com/me?fields=id,name",
+      userInfoUrl: `${GRAPH_BASE_URL}/me?fields=id,name`,
       usePKCE: false,
       useBotToken: false,
     },
@@ -289,6 +291,19 @@ export async function exchangeOAuthCode(
 
   const tokens = await tokenRes.json();
   const accessToken = tokens.access_token;
+
+  // Facebook/Instagram connect one channel per shared Page (or linked
+  // Instagram account) and store only Page tokens, so they skip the generic
+  // single-channel upsert below.
+  if (platform === "facebook" || platform === "instagram") {
+    try {
+      await connectMetaAccounts(platform, await getAccountOwnerId(oauthState.userId!), accessToken);
+    } finally {
+      await db.delete(oauthStates).where(eq(oauthStates.id, oauthState.id));
+    }
+    return { userId: oauthState.userId! };
+  }
+
   const refreshToken = tokens.refresh_token || null;
   const expiresIn = tokens.expires_in || 7200;
 
@@ -309,7 +324,7 @@ export async function exchangeOAuthCode(
           userName = me.data?.name || platform;
           userHandle = `@${me.data?.username || "user"}`;
           platformUserId = me.data?.id || "";
-        } else if (platform === "youtube" || platform === "facebook" || platform === "instagram") {
+        } else if (platform === "youtube") {
           userName = me.name || platform;
           userHandle = me.email || `@${me.id}`;
           platformUserId = me.id || "";
@@ -394,10 +409,9 @@ export async function exchangeOAuthCode(
   // Clean up state
   await db.delete(oauthStates).where(eq(oauthStates.id, oauthState.id));
 
-  // Best-effort discovery of platform-specific resource ids (Facebook Page,
-  // linked Instagram business account, YouTube channel, Pinterest board,
-  // Discord webhook) needed to publish. Failure here shouldn't fail the
-  // connect — publishing will just surface a clear error until the
+  // Best-effort discovery of platform-specific resource ids (YouTube
+  // channel, Pinterest board, Discord webhook) needed to publish. Failure
+  // here shouldn't fail the connect — publishing will just surface a clear error until the
   // underlying resource exists.
   await runPostConnectHook(platform, channelId, accessToken, tokens);
 
@@ -406,8 +420,9 @@ export async function exchangeOAuthCode(
 
 /**
  * After connecting certain platforms, we need extra resource ids that
- * aren't part of the basic user profile — e.g. which Facebook Page to post
- * as, or which Instagram/YouTube/Pinterest account is linked to it. Stored
+ * aren't part of the basic user profile — e.g. which YouTube channel or
+ * Pinterest board to post to. (Facebook/Instagram are handled by
+ * connectMetaAccounts.) Stored
  * on the channel's `metadata` column so publishPost() can use it directly.
  */
 async function runPostConnectHook(
@@ -432,32 +447,6 @@ async function runPostConnectHook(
             webhookUrl: `https://discord.com/api/webhooks/${webhook.id}/${webhook.token}`,
             discordChannelId: webhook.channel_id,
             guildId: webhook.guild_id,
-          },
-        }).where(eq(channels.id, channelId));
-      }
-    } else if (platform === "facebook") {
-      const res = await fetch(
-        `https://graph.facebook.com/v19.0/me/accounts?fields=id,name,access_token&access_token=${encodeURIComponent(accessToken)}`
-      );
-      const data = await res.json();
-      const page = data?.data?.[0];
-      if (page) {
-        await db.update(channels).set({
-          metadata: { pageId: page.id, pageAccessToken: page.access_token, pageName: page.name },
-        }).where(eq(channels.id, channelId));
-      }
-    } else if (platform === "instagram") {
-      const res = await fetch(
-        `https://graph.facebook.com/v19.0/me/accounts?fields=id,name,access_token,instagram_business_account&access_token=${encodeURIComponent(accessToken)}`
-      );
-      const data = await res.json();
-      const page = (data?.data || []).find((p: { instagram_business_account?: { id: string } }) => p.instagram_business_account);
-      if (page) {
-        await db.update(channels).set({
-          metadata: {
-            pageId: page.id,
-            pageAccessToken: page.access_token,
-            igUserId: page.instagram_business_account.id,
           },
         }).where(eq(channels.id, channelId));
       }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { getAppBaseUrl } from "@/lib/app-url";
+import { GRAPH_API_VERSION } from "@/lib/meta-graph";
 
 const PROVIDERS: Record<string, {
   clientId: string; authUrl: string; scopes: string;
@@ -12,7 +13,7 @@ const PROVIDERS: Record<string, {
   },
   facebook: {
     clientId: process.env.FACEBOOK_CLIENT_ID || "",
-    authUrl: "https://www.facebook.com/v19.0/dialog/oauth",
+    authUrl: `https://www.facebook.com/${GRAPH_API_VERSION}/dialog/oauth`,
     scopes: "email,public_profile",
   },
   twitter: {
