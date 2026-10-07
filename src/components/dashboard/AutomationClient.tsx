@@ -87,7 +87,7 @@ export default function AutomationClient() {
         fetch("/api/channels").then(r => r.json()),
       ]);
       setAutomationsList(Array.isArray(autos) ? autos : []);
-      setPublishedPosts(Array.isArray(posts) ? posts.filter((p: PublishedPost) => p.status === "published") : []);
+      setPublishedPosts(Array.isArray(posts) ? posts.filter((p: PublishedPost) => p.status === "published" || p.status === "partially_failed") : []);
       setChannels(Array.isArray(chans) ? chans.filter((c: Channel) => c.connected) : []);
     } catch {
       flashError("Failed to load recycling rules. Please refresh.");

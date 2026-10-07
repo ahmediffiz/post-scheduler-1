@@ -16,7 +16,9 @@ import {
   TrendingUp,
 } from "lucide-react";
 import PlatformIcon from "./PlatformIcon";
+import PlatformStatusList from "./PlatformStatusList";
 import OverviewChart from "./OverviewChart";
+import { FAILED_POST_STATUSES, type PlatformState } from "@/lib/post-status";
 
 interface Summary {
   totalPosts: number;
@@ -24,6 +26,7 @@ interface Summary {
   scheduledCount: number;
   draftCount: number;
   failedCount: number;
+  partiallyFailedCount: number;
   connectedChannels: number;
   totalChannels: number;
 }
@@ -37,6 +40,7 @@ interface Post {
   platforms: string[];
   createdAt: string;
   updatedAt: string;
+  platformStates: PlatformState[];
 }
 
 interface Channel {
@@ -71,6 +75,7 @@ const statusConfig: Record<string, { label: string; class: string }> = {
   scheduled: { label: "Scheduled", class: "bg-blue-500/15 text-blue-400" },
   draft: { label: "Draft", class: "bg-slate-500/15 text-slate-400" },
   failed: { label: "Failed", class: "bg-red-500/15 text-red-400" },
+  partially_failed: { label: "Partially failed", class: "bg-amber-500/15 text-amber-400" },
 };
 
 /** Sum of a field over the last N days (excluding today) vs the N days before that. */
@@ -122,8 +127,14 @@ export default function OverviewClient({
       label: "Failed Posts",
       value: summary.failedCount.toString(),
       icon: AlertTriangle,
-      sub: summary.failedCount > 0 ? "needs attention" : "all clear",
+      sub:
+        summary.failedCount === 0
+          ? "all clear"
+          : summary.partiallyFailedCount > 0
+          ? `${summary.partiallyFailedCount} partially · view errors →`
+          : "view errors →",
       warn: summary.failedCount > 0,
+      href: summary.failedCount > 0 ? "/dashboard/queue?status=failed" : undefined,
       color: "from-orange-500/20 to-amber-500/20",
     },
   ];
@@ -154,10 +165,10 @@ export default function OverviewClient({
 
       {/* Stat cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {statCards.map((stat) => (
+        {statCards.map((stat) => {
+          const card = (
           <div
-            key={stat.label}
-            className="glow-card group p-5"
+            className={`glow-card group h-full p-5 ${"href" in stat && stat.href ? "transition-colors hover:border-red-500/30" : ""}`}
           >
             <div className="flex items-center justify-between">
               <div
@@ -177,7 +188,13 @@ export default function OverviewClient({
               <p className={`mt-1 text-xs ${stat.warn ? "text-red-400" : "text-slate-600"}`}>{stat.sub}</p>
             </div>
           </div>
-        ))}
+          );
+          return "href" in stat && stat.href ? (
+            <Link key={stat.label} href={stat.href}>{card}</Link>
+          ) : (
+            <div key={stat.label}>{card}</div>
+          );
+        })}
       </div>
 
       {/* Chart + channels */}
@@ -278,11 +295,13 @@ export default function OverviewClient({
                         >
                           {sc.label}
                         </span>
-                        <div className="flex gap-1">
-                          {post.platforms.map((p) => (
-                            <PlatformIcon key={p} platform={p} size="sm" />
-                          ))}
-                        </div>
+                        {!(post.status === "published" || FAILED_POST_STATUSES.includes(post.status)) && (
+                          <div className="flex gap-1">
+                            {post.platforms.map((p) => (
+                              <PlatformIcon key={p} platform={p} size="sm" />
+                            ))}
+                          </div>
+                        )}
                         <span className="text-[11px] text-slate-600">
                           {post.scheduledAt
                             ? formatDate(post.scheduledAt, timeZone)
@@ -291,6 +310,11 @@ export default function OverviewClient({
                             : ""}
                         </span>
                       </div>
+                      {(post.status === "published" || FAILED_POST_STATUSES.includes(post.status)) && (
+                        <div className="mt-2">
+                          <PlatformStatusList postId={post.id} states={post.platformStates} compact />
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

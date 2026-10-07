@@ -12,6 +12,8 @@ import {
   Plus,
 } from "lucide-react";
 import PlatformIcon from "./PlatformIcon";
+import PlatformStatusList from "./PlatformStatusList";
+import { FAILED_POST_STATUSES, type PlatformState } from "@/lib/post-status";
 import { useTimeZone } from "./TimezoneProvider";
 import { dateKeyInTz, formatInTz, timeOfDayInTz, zonedLocalToUtc } from "@/lib/timezone";
 
@@ -23,6 +25,7 @@ interface Post {
   publishedAt: string | null;
   platforms: string[];
   createdAt: string;
+  platformStates: PlatformState[];
 }
 
 const statusIcons: Record<string, typeof Clock> = {
@@ -30,6 +33,11 @@ const statusIcons: Record<string, typeof Clock> = {
   published: CheckCircle2,
   draft: FileText,
   failed: AlertTriangle,
+  partially_failed: AlertTriangle,
+};
+
+const statusLabels: Record<string, string> = {
+  partially_failed: "Partially failed",
 };
 
 const statusColors: Record<string, string> = {
@@ -37,6 +45,7 @@ const statusColors: Record<string, string> = {
   scheduled: "border-l-blue-400 bg-blue-500/5",
   draft: "border-l-slate-500 bg-slate-500/5",
   failed: "border-l-red-400 bg-red-500/5",
+  partially_failed: "border-l-amber-400 bg-amber-500/5",
 };
 
 function toDateKey(d: Date): string {
@@ -54,6 +63,13 @@ export default function CalendarClient({ posts: initialPosts }: { posts: Post[] 
   const router = useRouter();
   const { timeZone } = useTimeZone();
   const [posts, setPosts] = useState(initialPosts);
+  // Re-seed after router.refresh() (e.g. a per-platform Retry) so updated
+  // statuses show — useState ignores later prop changes on its own.
+  const [prevInitial, setPrevInitial] = useState(initialPosts);
+  if (initialPosts !== prevInitial) {
+    setPrevInitial(initialPosts);
+    setPosts(initialPosts);
+  }
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
@@ -237,6 +253,7 @@ export default function CalendarClient({ posts: initialPosts }: { posts: Post[] 
               const hasScheduled = dayPosts.some((p) => p.status === "scheduled");
               const hasDraft = dayPosts.some((p) => p.status === "draft");
               const hasFailed = dayPosts.some((p) => p.status === "failed");
+              const hasPartial = dayPosts.some((p) => p.status === "partially_failed");
               const isDragOver = dragOverDay === dateKey;
 
               return (
@@ -320,6 +337,9 @@ export default function CalendarClient({ posts: initialPosts }: { posts: Post[] 
                       {hasDraft && (
                         <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
                       )}
+                      {hasPartial && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                      )}
                       {hasFailed && (
                         <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
                       )}
@@ -343,6 +363,10 @@ export default function CalendarClient({ posts: initialPosts }: { posts: Post[] 
             <div className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-slate-500" />
               <span className="text-[11px] text-slate-500">Draft</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-amber-400" />
+              <span className="text-[11px] text-slate-500">Partially failed</span>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-red-400" />
@@ -394,7 +418,7 @@ export default function CalendarClient({ posts: initialPosts }: { posts: Post[] 
                   <div className="flex items-center gap-2">
                     <StatusIcon className="h-3.5 w-3.5 text-slate-400" />
                     <span className="text-xs font-medium capitalize text-slate-400">
-                      {post.status}
+                      {statusLabels[post.status] ?? post.status}
                     </span>
                     {dateStr && (
                       <span className="ml-auto text-xs text-slate-500">
@@ -408,11 +432,17 @@ export default function CalendarClient({ posts: initialPosts }: { posts: Post[] 
                   <p className="mt-2 line-clamp-3 text-sm text-slate-300">
                     {post.content}
                   </p>
-                  <div className="mt-3 flex gap-1">
-                    {post.platforms.map((p) => (
-                      <PlatformIcon key={p} platform={p} size="sm" />
-                    ))}
-                  </div>
+                  {post.status === "published" || FAILED_POST_STATUSES.includes(post.status) ? (
+                    <div className="mt-3">
+                      <PlatformStatusList postId={post.id} states={post.platformStates} />
+                    </div>
+                  ) : (
+                    <div className="mt-3 flex gap-1">
+                      {post.platforms.map((p) => (
+                        <PlatformIcon key={p} platform={p} size="sm" />
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}

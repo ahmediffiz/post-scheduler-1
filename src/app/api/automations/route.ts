@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
     .where(and(eq(posts.id, postId), eq(posts.userId, ownerId)))
     .limit(1);
   if (!source) return NextResponse.json({ error: "Post not found" }, { status: 404 });
-  if (source.status !== "published") {
+  if (source.status !== "published" && source.status !== "partially_failed") {
     return NextResponse.json({ error: "Only published posts can be recycled" }, { status: 400 });
   }
 

@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser } from "@/lib/auth";
 import { getAccountOwnerId } from "@/lib/team";
+import { getPlatformStates } from "@/lib/publish-results";
+import { FAILED_POST_STATUSES, PUBLISHED_POST_STATUSES } from "@/lib/post-status";
 
 const DAY_MS = 86400000;
 
@@ -47,24 +49,30 @@ export async function GET(req: NextRequest) {
     publishedCount: inRange.filter((p) => p.status === "published").length,
     scheduledCount: inRange.filter((p) => p.status === "scheduled").length,
     draftCount: inRange.filter((p) => p.status === "draft").length,
-    failedCount: inRange.filter((p) => p.status === "failed").length,
+    // Any post with a failed platform — partially failed posts included.
+    failedCount: inRange.filter((p) => FAILED_POST_STATUSES.includes(p.status)).length,
     connectedChannels: allChannels.filter((c) => c.connected).length,
     totalChannels: allChannels.length,
   };
 
-  // Platform breakdown — count each platform a post targets, split by status.
+  // Platform breakdown — count each platform a post targets, split by that
+  // platform's own outcome (so a post that failed only on Instagram counts
+  // as published for Facebook and failed for Instagram).
+  const platformStates = await getPlatformStates(inRange);
   const platformMap = new Map<
     string,
     { total: number; published: number; scheduled: number; failed: number; draft: number }
   >();
   for (const p of inRange) {
-    for (const platform of p.platforms) {
+    for (const state of platformStates.get(p.id) ?? []) {
+      const platform = state.platform;
+      const outcome = state.status === "pending" ? p.status : state.status;
       const entry = platformMap.get(platform) || { total: 0, published: 0, scheduled: 0, failed: 0, draft: 0 };
       entry.total += 1;
-      if (p.status === "published") entry.published += 1;
-      else if (p.status === "scheduled") entry.scheduled += 1;
-      else if (p.status === "failed") entry.failed += 1;
-      else if (p.status === "draft") entry.draft += 1;
+      if (outcome === "published") entry.published += 1;
+      else if (outcome === "scheduled") entry.scheduled += 1;
+      else if (outcome === "failed") entry.failed += 1;
+      else if (outcome === "draft") entry.draft += 1;
       platformMap.set(platform, entry);
     }
   }
@@ -81,7 +89,7 @@ export async function GET(req: NextRequest) {
     const createdKey = dateKey(p.createdAt);
     if (buckets.has(createdKey)) buckets.get(createdKey)!.created += 1;
 
-    if (p.status === "published" && p.publishedAt) {
+    if (PUBLISHED_POST_STATUSES.includes(p.status) && p.publishedAt) {
       const key = dateKey(p.publishedAt);
       if (buckets.has(key)) buckets.get(key)!.published += 1;
     }
@@ -89,7 +97,7 @@ export async function GET(req: NextRequest) {
       const key = dateKey(p.scheduledAt);
       if (buckets.has(key)) buckets.get(key)!.scheduled += 1;
     }
-    if (p.status === "failed") {
+    if (FAILED_POST_STATUSES.includes(p.status)) {
       const key = dateKey(p.updatedAt);
       if (buckets.has(key)) buckets.get(key)!.failed += 1;
     }

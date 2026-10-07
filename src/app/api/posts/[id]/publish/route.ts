@@ -23,6 +23,13 @@ export async function POST(
     return NextResponse.json({ error: "Post not found" }, { status: 404 });
   }
 
-  const { published, results } = await publishPostRecord(postId);
-  return NextResponse.json({ published, results });
+  // Optional { platforms: string[] } retries just those platforms; without
+  // it every platform that hasn't already published is attempted.
+  const body = await req.json().catch(() => ({}));
+  const platforms = Array.isArray(body?.platforms)
+    ? body.platforms.filter((p: unknown): p is string => typeof p === "string")
+    : undefined;
+
+  const { published, status, results } = await publishPostRecord(postId, { platforms });
+  return NextResponse.json({ published, status, results });
 }

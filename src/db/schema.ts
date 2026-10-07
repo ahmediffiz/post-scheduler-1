@@ -7,6 +7,7 @@ import {
   integer,
   boolean,
   jsonb,
+  index,
 } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
@@ -77,7 +78,8 @@ export const posts = pgTable("posts", {
   userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
   content: text("content").notNull(),
   status: varchar("status", { length: 20 }).notNull().default("draft"),
-  // Statuses: draft, pending_approval, approved, scheduled, published, failed, rejected
+  // Statuses: draft, pending_approval, approved, scheduled, published,
+  // partially_failed, failed, rejected
   scheduledAt: timestamp("scheduled_at"),
   publishedAt: timestamp("published_at"),
   platforms: jsonb("platforms").$type<string[]>().default([]).notNull(),
@@ -112,6 +114,22 @@ export const posts = pgTable("posts", {
 
 // Evergreen recycling rules — republish a published post to selected
 // channels on a repeating interval.
+// One row per platform per publish attempt. The latest row for each of a
+// post's platforms is that platform's current state, and the post's status
+// (published / partially_failed / failed) is derived from those rows.
+export const publishResults = pgTable("publish_results", {
+  id: serial("id").primaryKey(),
+  postId: integer("post_id").notNull().references(() => posts.id, { onDelete: "cascade" }),
+  platform: varchar("platform", { length: 50 }).notNull(),
+  // published | failed
+  status: varchar("status", { length: 20 }).notNull(),
+  // The platform's own error text, sanitized of tokens and URL query strings.
+  error: text("error"),
+  externalId: varchar("external_id", { length: 255 }),
+  externalUrl: text("external_url"),
+  attemptedAt: timestamp("attempted_at").defaultNow().notNull(),
+}, (t) => [index("publish_results_post_platform_idx").on(t.postId, t.platform, t.attemptedAt)]);
+
 export const automations = pgTable("automations", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

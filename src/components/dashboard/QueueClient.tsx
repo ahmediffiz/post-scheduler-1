@@ -19,8 +19,10 @@ import {
   CheckCircle2,
   ArrowUpDown,
 } from "lucide-react";
-import PlatformIcon, { getPlatformConfig } from "./PlatformIcon";
+import PlatformIcon from "./PlatformIcon";
+import PlatformStatusList from "./PlatformStatusList";
 import { PLATFORM_LIMITS } from "@/lib/platforms";
+import { FAILED_POST_STATUSES, type PlatformState } from "@/lib/post-status";
 
 interface Post {
   id: number;
@@ -31,31 +33,39 @@ interface Post {
   platforms: string[];
   queueOrder: number;
   createdAt: string;
-  publishError?: string | null;
-  publishedIds?: Record<string, string>;
+  platformStates: PlatformState[];
 }
 
-type PublishResult = { success: boolean; externalId?: string; error?: string };
 type StatusTab = "all" | "scheduled" | "published" | "failed" | "draft";
 
 const statusConfig: Record<string, { label: string; cls: string; icon: typeof Clock }> = {
   scheduled: { label: "Scheduled", cls: "bg-blue-500/15 text-blue-400", icon: Clock },
   published: { label: "Published", cls: "bg-accent-500/15 text-accent-400", icon: CheckCircle2 },
+  partially_failed: { label: "Partially failed", cls: "bg-amber-500/15 text-amber-400", icon: AlertTriangle },
   draft: { label: "Draft", cls: "bg-slate-500/15 text-slate-400", icon: FileText },
   failed: { label: "Failed", cls: "bg-red-500/15 text-red-400", icon: AlertTriangle },
 };
 
 const dateFor = (p: Post) => p.publishedAt || p.scheduledAt || p.createdAt;
 
-export default function QueueClient({ posts: initial }: { posts: Post[] }) {
+// The Failed tab lists every post with at least one failed platform.
+const matchesTab = (p: Post, tab: StatusTab) =>
+  tab === "all" || (tab === "failed" ? FAILED_POST_STATUSES.includes(p.status) : p.status === tab);
+
+export default function QueueClient({
+  posts: initial,
+  initialTab = "all",
+}: {
+  posts: Post[];
+  initialTab?: StatusTab;
+}) {
   const router = useRouter();
   const { timeZone } = useTimeZone();
   const [items, setItems] = useState(initial);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
   const [publishingId, setPublishingId] = useState<number | null>(null);
-  const [publishResults, setPublishResults] = useState<Record<number, Record<string, PublishResult>>>({});
-  const [statusTab, setStatusTab] = useState<StatusTab>("all");
+  const [statusTab, setStatusTab] = useState<StatusTab>(initialTab);
   const [platformFilter, setPlatformFilter] = useState("");
   const [sortBy, setSortBy] = useState<"manual" | "date">("manual");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -79,15 +89,15 @@ export default function QueueClient({ posts: initial }: { posts: Post[] }) {
 
   const counts = useMemo(() => ({
     all: items.length,
-    scheduled: items.filter((p) => p.status === "scheduled").length,
-    published: items.filter((p) => p.status === "published").length,
-    failed: items.filter((p) => p.status === "failed").length,
-    draft: items.filter((p) => p.status === "draft").length,
+    scheduled: items.filter((p) => matchesTab(p, "scheduled")).length,
+    published: items.filter((p) => matchesTab(p, "published")).length,
+    failed: items.filter((p) => matchesTab(p, "failed")).length,
+    draft: items.filter((p) => matchesTab(p, "draft")).length,
   }), [items]);
 
   const visible = useMemo(() => {
     let list = items;
-    if (statusTab !== "all") list = list.filter((p) => p.status === statusTab);
+    list = list.filter((p) => matchesTab(p, statusTab));
     if (platformFilter) list = list.filter((p) => p.platforms.includes(platformFilter));
     list = [...list];
     if (sortBy === "date") {
@@ -143,7 +153,7 @@ export default function QueueClient({ posts: initial }: { posts: Post[] }) {
     setItems((prev) => {
       if (action === "delete") return prev.filter((p) => !selected.has(p.id));
       if (action === "draft") return prev.map((p) => (selected.has(p.id) ? { ...p, status: "draft", scheduledAt: null } : p));
-      if (action === "schedule" && scheduledAt) return prev.map((p) => (selected.has(p.id) ? { ...p, status: "scheduled", scheduledAt, publishError: null } : p));
+      if (action === "schedule" && scheduledAt) return prev.map((p) => (selected.has(p.id) ? { ...p, status: "scheduled", scheduledAt } : p));
       return prev;
     });
     setSelected(new Set());
@@ -152,24 +162,12 @@ export default function QueueClient({ posts: initial }: { posts: Post[] }) {
     setBulkLoading(false);
   };
 
+  // Publishes (or, for a failed post, retries) every platform that hasn't
+  // published yet; per-platform results come back from the server on refresh.
   const handlePublishNow = async (postId: number) => {
     setPublishingId(postId);
-    setPublishResults((prev) => {
-      const next = { ...prev };
-      delete next[postId];
-      return next;
-    });
     try {
-      const res = await fetch(`/api/posts/${postId}/publish`, { method: "POST" });
-      const data = await res.json().catch(() => null);
-      if (data?.results) {
-        const anyFailed = Object.values(data.results as Record<string, PublishResult>).some(
-          (r) => !r.success
-        );
-        if (anyFailed) {
-          setPublishResults((prev) => ({ ...prev, [postId]: data.results }));
-        }
-      }
+      await fetch(`/api/posts/${postId}/publish`, { method: "POST" });
     } finally {
       setPublishingId(null);
       router.refresh();
@@ -328,9 +326,8 @@ export default function QueueClient({ posts: initial }: { posts: Post[] }) {
           {visible.map((post, idx) => {
             const sc = statusConfig[post.status] || statusConfig.draft;
             const StatusIcon = sc.icon;
-            const freshFailures = publishResults[post.id]
-              ? Object.entries(publishResults[post.id]).filter(([, r]) => !r.success)
-              : null;
+            const isFailed = FAILED_POST_STATUSES.includes(post.status);
+            const showPlatformStatus = isFailed || post.status === "published";
             const canReorder = sortBy === "manual" && statusTab === "all" && !platformFilter;
             return (
               <div
@@ -383,25 +380,13 @@ export default function QueueClient({ posts: initial }: { posts: Post[] }) {
                       <StatusIcon className="mr-1 inline h-2.5 w-2.5" />
                       {sc.label}
                     </span>
-                    <div className="flex gap-1">
-                      {post.platforms.map((p) => {
-                        const succeeded = post.publishedIds?.[p];
-                        const showState = post.status === "published" || post.status === "failed";
-                        return (
-                          <div key={p} className="relative">
-                            <PlatformIcon platform={p} size="sm" />
-                            {showState && (
-                              <span
-                                className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-1 ring-surface-card ${
-                                  succeeded ? "bg-accent-400" : "bg-red-400"
-                                }`}
-                                title={succeeded ? `Sent to ${getPlatformConfig(p).label}` : `Failed on ${getPlatformConfig(p).label}`}
-                              />
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
+                    {!showPlatformStatus && (
+                      <div className="flex gap-1">
+                        {post.platforms.map((p) => (
+                          <PlatformIcon key={p} platform={p} size="sm" />
+                        ))}
+                      </div>
+                    )}
                     <span className="text-[11px] text-slate-600">
                       {formatInTz(dateFor(post), timeZone, {
                         month: "short",
@@ -419,46 +404,28 @@ export default function QueueClient({ posts: initial }: { posts: Post[] }) {
                     onClick={() => handlePublishNow(post.id)}
                     disabled={publishingId === post.id}
                     className={`shrink-0 flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all disabled:opacity-50 ${
-                      post.status === "failed"
+                      isFailed
                         ? "border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20"
                         : "border-primary-500/30 bg-primary-500/10 text-primary-400 hover:bg-primary-500/20"
                     }`}
-                    title={post.status === "failed" ? "Retry publishing" : "Publish now"}
+                    title={isFailed ? "Retry every failed platform" : "Publish now"}
                   >
                     {publishingId === post.id ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
-                    ) : post.status === "failed" ? (
+                    ) : isFailed ? (
                       <RefreshCw className="h-3 w-3" />
                     ) : (
                       <Send className="h-3 w-3" />
                     )}
-                    {post.status === "failed" ? "Retry" : "Publish"}
+                    {isFailed ? "Retry failed" : "Publish"}
                   </button>
                 )}
               </div>
 
-              {/* Per-platform failure details — from the publish attempt
-                  just made, or persisted from the last cron/manual attempt
-                  if this post is sitting in "failed" status. */}
-              {freshFailures && freshFailures.length > 0 ? (
-                <div className="mt-3 space-y-1 rounded-lg border border-red-500/20 bg-red-500/5 p-3">
-                  {freshFailures.map(([platform, r]) => (
-                    <p key={platform} className="text-[11px] text-red-400">
-                      <span className="font-medium capitalize">
-                        {getPlatformConfig(platform).label}:
-                      </span>{" "}
-                      {r.error || "Failed"}
-                    </p>
-                  ))}
+              {showPlatformStatus && (
+                <div className="mt-3">
+                  <PlatformStatusList postId={post.id} states={post.platformStates} />
                 </div>
-              ) : (
-                !publishResults[post.id] &&
-                post.status === "failed" &&
-                post.publishError && (
-                  <div className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 p-3">
-                    <p className="text-[11px] text-red-400">{post.publishError}</p>
-                  </div>
-                )
               )}
               </div>
             );

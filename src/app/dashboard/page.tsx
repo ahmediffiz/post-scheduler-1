@@ -3,6 +3,8 @@ import { posts, channels } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { getAccountOwnerId } from "@/lib/team";
+import { getPlatformStates } from "@/lib/publish-results";
+import { FAILED_POST_STATUSES, PUBLISHED_POST_STATUSES } from "@/lib/post-status";
 import OverviewClient from "@/components/dashboard/OverviewClient";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +36,9 @@ export default async function DashboardPage() {
     publishedCount: publishedPosts.length,
     scheduledCount: allPosts.filter((p) => p.status === "scheduled").length,
     draftCount: allPosts.filter((p) => p.status === "draft").length,
-    failedCount: allPosts.filter((p) => p.status === "failed").length,
+    // Any post with a failed platform — partially failed posts included.
+    failedCount: allPosts.filter((p) => FAILED_POST_STATUSES.includes(p.status)).length,
+    partiallyFailedCount: allPosts.filter((p) => p.status === "partially_failed").length,
     connectedChannels: allChannels.filter((c) => c.connected).length,
     totalChannels: allChannels.length,
   };
@@ -49,7 +53,7 @@ export default async function DashboardPage() {
   for (const p of allPosts) {
     const createdKey = dateKey(p.createdAt);
     if (buckets.has(createdKey)) buckets.get(createdKey)!.created += 1;
-    if (p.status === "published" && p.publishedAt) {
+    if (PUBLISHED_POST_STATUSES.includes(p.status) && p.publishedAt) {
       const key = dateKey(p.publishedAt);
       if (buckets.has(key)) buckets.get(key)!.published += 1;
     }
@@ -57,7 +61,7 @@ export default async function DashboardPage() {
       const key = dateKey(p.scheduledAt);
       if (buckets.has(key)) buckets.get(key)!.scheduled += 1;
     }
-    if (p.status === "failed") {
+    if (FAILED_POST_STATUSES.includes(p.status)) {
       const key = dateKey(p.updatedAt);
       if (buckets.has(key)) buckets.get(key)!.failed += 1;
     }
@@ -66,6 +70,9 @@ export default async function DashboardPage() {
     .map(([date, data]) => ({ date, ...data }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
+  // Only the recent-posts list shows per-platform status.
+  const platformStates = await getPlatformStates(allPosts.slice(0, 5));
+
   const serializedPosts = allPosts.map((p) => ({
     id: p.id, content: p.content, status: p.status,
     platforms: p.platforms, mediaUrls: p.mediaUrls,
@@ -73,6 +80,7 @@ export default async function DashboardPage() {
     publishedAt: p.publishedAt?.toISOString() ?? null,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
+    platformStates: platformStates.get(p.id) ?? [],
   }));
 
   const serializedChannels = allChannels.map((c) => ({

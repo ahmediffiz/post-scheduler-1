@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend,
@@ -45,6 +46,7 @@ const statusConfig: Record<string, { label: string; class: string }> = {
   scheduled: { label: "Scheduled", class: "bg-blue-500/15 text-blue-400" },
   draft: { label: "Draft", class: "bg-slate-500/15 text-slate-400" },
   failed: { label: "Failed", class: "bg-red-500/15 text-red-400" },
+  partially_failed: { label: "Partially failed", class: "bg-amber-500/15 text-amber-400" },
 };
 
 export default function AnalyticsPageClient() {
@@ -167,7 +169,7 @@ export default function AnalyticsPageClient() {
     { label: "Total Posts", value: summary.totalPosts.toString(), icon: FileTextIcon, color: "from-purple-500/20 to-pink-500/20" },
     { label: "Published", value: summary.publishedCount.toString(), icon: Send, color: "from-emerald-500/20 to-teal-500/20" },
     { label: "Scheduled", value: summary.scheduledCount.toString(), icon: Clock, color: "from-blue-500/20 to-cyan-500/20" },
-    { label: "Failed", value: summary.failedCount.toString(), icon: AlertTriangle, color: "from-red-500/20 to-orange-500/20", warn: summary.failedCount > 0 },
+    { label: "Failed", value: summary.failedCount.toString(), icon: AlertTriangle, color: "from-red-500/20 to-orange-500/20", warn: summary.failedCount > 0, href: summary.failedCount > 0 ? "/dashboard/queue?status=failed" : undefined },
     { label: "Channels", value: `${summary.connectedChannels}/${summary.totalChannels}`, icon: Users, color: "from-amber-500/20 to-yellow-500/20" },
   ] : [];
 
@@ -217,14 +219,19 @@ export default function AnalyticsPageClient() {
             <div className="space-y-6">
               {/* Stat cards */}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                {statCards.map(s => (
-                  <div key={s.label} className="glow-card p-5">
-                    <div className="flex items-center justify-between">
-                      <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${s.color}`}><s.icon className={`h-5 w-5 ${s.warn ? "text-red-400" : "text-white"}`} /></div>
+                {statCards.map(s => {
+                  const card = (
+                    <div className={`glow-card h-full p-5 ${"href" in s && s.href ? "transition-colors hover:border-red-500/30" : ""}`}>
+                      <div className="flex items-center justify-between">
+                        <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${s.color}`}><s.icon className={`h-5 w-5 ${s.warn ? "text-red-400" : "text-white"}`} /></div>
+                      </div>
+                      <div className="mt-4"><p className="text-2xl font-bold text-white">{s.value}</p><p className="mt-0.5 text-sm text-slate-500">{s.label}</p>{"href" in s && s.href && <p className="mt-1 text-xs text-red-400">View errors →</p>}</div>
                     </div>
-                    <div className="mt-4"><p className="text-2xl font-bold text-white">{s.value}</p><p className="mt-0.5 text-sm text-slate-500">{s.label}</p></div>
-                  </div>
-                ))}
+                  );
+                  return "href" in s && s.href
+                    ? <Link key={s.label} href={s.href}>{card}</Link>
+                    : <div key={s.label}>{card}</div>;
+                })}
               </div>
 
               {/* Main chart */}

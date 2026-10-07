@@ -3,6 +3,7 @@ import { channels } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getMimeType, getPublicMediaUrl } from "./media";
 import { graphGet, graphPost, NO_FACEBOOK_PAGE_MESSAGE, NO_INSTAGRAM_ACCOUNT_MESSAGE } from "./meta-graph";
+import { prepareInstagramImage } from "./instagram-media";
 
 const CONTAINER_POLL_INTERVAL_MS = 5_000;
 const CONTAINER_POLL_TIMEOUT_MS = 3 * 60_000;
@@ -46,7 +47,8 @@ async function waitForContainer(containerId: string, accessToken: string) {
 /**
  * Publishes a single image or video (as a Reel) to Instagram via the
  * two-step Content Publishing API: create a media container, then publish
- * it, both with the linked Page's access token. Instagram has no text-only
+ * it, both with the linked Page's access token. Images are first converted
+ * to a publicly hosted JPEG within Instagram's limits. Instagram has no text-only
  * post type, so this requires at least one media file.
  */
 export async function postToInstagram(channelId: number, text: string, mediaUrls?: string[]) {
@@ -55,22 +57,30 @@ export async function postToInstagram(channelId: number, text: string, mediaUrls
   }
   const { igUserId, pageAccessToken } = await getInstagramAccount(channelId);
 
-  const mediaUrl = getPublicMediaUrl(mediaUrls[0]);
-  const isVideo = isVideoUrl(mediaUrl);
+  const isVideo = isVideoUrl(getPublicMediaUrl(mediaUrls[0]));
 
   const { id: creationId } = await graphPost<{ id: string }>(
     `/${igUserId}/media`,
     isVideo
-      ? { media_type: "REELS", video_url: mediaUrl, caption: text, access_token: pageAccessToken }
-      : { image_url: mediaUrl, caption: text, access_token: pageAccessToken },
+      ? { media_type: "REELS", video_url: getPublicMediaUrl(mediaUrls[0]), caption: text, access_token: pageAccessToken }
+      : { image_url: await prepareInstagramImage(mediaUrls[0]), caption: text, access_token: pageAccessToken },
     "Instagram media container"
   );
 
   if (isVideo) await waitForContainer(creationId, pageAccessToken);
 
-  return graphPost<{ id: string }>(
+  const { id } = await graphPost<{ id: string }>(
     `/${igUserId}/media_publish`,
     { creation_id: creationId, access_token: pageAccessToken },
     "Instagram publish"
   );
+
+  // The post is live at this point — a failed permalink lookup only costs the link.
+  const permalink = await graphGet<{ permalink?: string }>(
+    `/${id}`,
+    { fields: "permalink", access_token: pageAccessToken },
+    "Instagram permalink lookup"
+  ).then((r) => r.permalink).catch(() => undefined);
+
+  return { id, permalink };
 }

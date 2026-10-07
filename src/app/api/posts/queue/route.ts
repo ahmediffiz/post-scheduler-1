@@ -8,7 +8,7 @@ import { parseScheduledAt } from "@/lib/timezone";
 import { getUserTimeZone } from "@/lib/user-timezone";
 
 /**
- * GET — Fetch queued (scheduled + draft + failed) posts for the current
+ * GET — Fetch queued (scheduled + draft + failed + partially failed) posts for the current
  * team, ordered by queue position
  */
 export async function GET(req: NextRequest) {
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   const queued = await db
     .select()
     .from(posts)
-    .where(and(eq(posts.userId, ownerId), inArray(posts.status, ["scheduled", "draft", "failed"])))
+    .where(and(eq(posts.userId, ownerId), inArray(posts.status, ["scheduled", "draft", "failed", "partially_failed"])))
     .orderBy(asc(posts.queueOrder), asc(posts.scheduledAt));
 
   const serialized = queued.map((p) => ({

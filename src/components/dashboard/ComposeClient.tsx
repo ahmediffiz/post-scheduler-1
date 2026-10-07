@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import {
   Send,
   Clock,
@@ -396,7 +397,10 @@ export default function ComposeClient() {
       const pubData = await pubRes.json();
       setPublishResults(pubData.results);
 
-      if (pubData.published) {
+      // Only leave the page when every platform succeeded — on a partial or
+      // full failure the per-platform results stay on screen (and are saved
+      // on the post, retryable from the Queue).
+      if (pubData.status === "published") {
         setShowSuccess("Published successfully!");
         setTimeout(() => {
           setShowSuccess("");
@@ -736,6 +740,14 @@ export default function ComposeClient() {
               <h3 className="mb-3 text-sm font-semibold text-white">
                 Publish Results
               </h3>
+              {Object.values(publishResults).some((r) => !r.success) && (
+                <p className="mb-3 text-xs text-slate-400">
+                  This post was saved with each platform&apos;s result.{" "}
+                  <Link href="/dashboard/queue?status=failed" className="font-medium text-primary-400 hover:text-primary-300">
+                    Retry failed platforms from the Queue →
+                  </Link>
+                </p>
+              )}
               <div className="space-y-2">
                 {Object.entries(publishResults).map(([platform, result]) => (
                   <div
