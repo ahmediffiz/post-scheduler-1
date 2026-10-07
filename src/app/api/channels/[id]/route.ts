@@ -15,10 +15,26 @@ export async function PATCH(
   const ownerId = await getAccountOwnerId(auth.userId);
   const { id } = await params;
   const body = await req.json();
+
+  // Reconnecting has to go through the platform's connect flow so fresh
+  // tokens are issued — a disconnected channel has none left to reuse.
+  if (body.connected === true) {
+    return NextResponse.json({ error: "Reconnect this channel through its connect flow" }, { status: 400 });
+  }
+
   const updated = await db
     .update(channels)
     .set({
-      ...(body.connected !== undefined && { connected: body.connected }),
+      // Disconnecting deletes the stored credentials and platform ids
+      // (tokens, Page access tokens, Page/IG ids) rather than just hiding
+      // the channel. The connect flows repopulate them on reconnect.
+      ...(body.connected === false && {
+        connected: false,
+        accessToken: null,
+        refreshToken: null,
+        tokenExpiresAt: null,
+        metadata: {},
+      }),
       ...(body.name !== undefined && { name: body.name }),
       ...(body.handle !== undefined && { handle: body.handle }),
     })

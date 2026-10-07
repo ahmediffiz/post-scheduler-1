@@ -37,7 +37,7 @@ You must be at least 18 years old (or the legal age in your jurisdiction) to use
     title: "4. Subscription & Billing",
     content: `Scheduliz is currently in early access and is free to use. Paid subscription plans (Starter, Pro, Business) with different feature tiers will be introduced later, and we will give notice before any charge is made. When paid plans are available:
 
-• Payments are processed by Paddle, our payment provider and merchant of record. You authorize Paddle to charge your payment method on a recurring basis.
+• Payments are not currently collected during early access. When paid plans launch, billing will be handled by Paddle as Merchant of Record, and you will authorize Paddle to charge your payment method on a recurring basis. We do not store card numbers on our servers.
 • Subscriptions renew automatically unless canceled before the end of the billing period.
 • You can cancel, upgrade, or downgrade your plan at any time from the Billing page.
 • Refunds are handled on a case-by-case basis. Contact support within 14 days of a charge for refund requests.
@@ -83,7 +83,7 @@ We do not claim ownership of your content and will not use it for purposes other
 • You authorize Scheduliz to act on your behalf on those platforms (posting, reading analytics, etc.).
 • You agree to comply with each platform's own Terms of Service.
 • We are not responsible for changes to third-party APIs that may affect functionality.
-• You can disconnect any platform at any time from the Channels page.`,
+• You can disconnect any platform at any time from Settings → Connected Accounts or the Channels page. Disconnecting deletes that channel's stored access tokens. See our Data Deletion page (https://scheduliz.com/data-deletion) for details.`,
   },
   {
     title: "9. Limitation of Liability",
@@ -104,7 +104,7 @@ Our total liability is limited to the amount you paid for the Service in the 12 
 • Your subscription payment fails after multiple attempts.
 • You engage in fraudulent or abusive activity.
 
-Upon termination, your data will be handled according to our Privacy Policy.`,
+You can delete your account yourself from Settings → Danger Zone. Upon termination, your data will be handled according to our Privacy Policy and Data Deletion page.`,
   },
   {
     title: "11. Changes to Terms",
@@ -112,11 +112,11 @@ Upon termination, your data will be handled according to our Privacy Policy.`,
   },
   {
     title: "12. Governing Law",
-    content: `These Terms are governed by the laws of the jurisdiction in which Scheduliz operates. Any disputes shall be resolved through binding arbitration, except where prohibited by law.`,
+    content: `These Terms are governed by the laws of Pakistan. Any disputes shall be resolved through binding arbitration, except where prohibited by law.`,
   },
   {
     title: "13. Contact",
-    content: `For questions about these Terms, contact us at:\n\n**Email**: legal@scheduliz.com\n**Support**: https://scheduliz.com/contact`,
+    content: `Scheduliz is operated by Ahmed Faraz, an individual based in Pakistan. Contact: support@scheduliz.com.\n\n**Support**: https://scheduliz.com/contact`,
   },
 ];
 
@@ -141,7 +141,7 @@ export default function TermsPage() {
 
       <main className="mx-auto max-w-4xl px-6 py-20">
         <h1 className="text-4xl font-extrabold text-white">Terms of Service</h1>
-        <p className="mt-3 text-sm text-slate-500">Last updated: August 2026</p>
+        <p className="mt-3 text-sm text-slate-500">Last updated: October 2026</p>
         <p className="mt-6 text-base leading-relaxed text-slate-400">
           Please read these Terms of Service carefully before using Scheduliz. By accessing or using our
           platform, you agree to be bound by these terms.

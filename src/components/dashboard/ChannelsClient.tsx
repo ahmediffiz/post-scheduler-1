@@ -59,16 +59,34 @@ export default function ChannelsClient({
   const connected = channels.filter((c) => c.connected);
   const disconnected = channels.filter((c) => !c.connected);
 
-  const handleToggle = async (id: number, connected: boolean) => {
+  const handleDisconnect = async (id: number) => {
     await fetch(`/api/channels/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ connected: !connected }),
+      body: JSON.stringify({ connected: false }),
     });
     setChannels((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, connected: !connected } : c))
+      prev.map((c) => (c.id === id ? { ...c, connected: false } : c))
     );
     setMenuOpen(null);
+  };
+
+  // Disconnecting wipes a channel's tokens, so reconnecting re-runs the
+  // platform's connect flow, which updates the existing channel in place.
+  const startConnect = (platform: string) => {
+    const p = availablePlatforms.find((ap) => ap.key === platform);
+    if (!p?.hasIntegration) return;
+    setAddError(null);
+    if (p.authType === "oauth") {
+      window.location.href = `/api/integrations/${p.key}/authorize`;
+    } else if (p.authType === "bot_token") {
+      setTelegramChatId("");
+      setTelegramModal(true);
+    } else if (p.authType === "app_password") {
+      // Open the Add modal so a connect error has somewhere to show.
+      setShowAdd(true);
+      handleConnectBluesky();
+    }
   };
 
   const handleDelete = async (id: number) => {
@@ -204,7 +222,7 @@ export default function ChannelsClient({
                       />
                       <div className="absolute right-0 top-8 z-50 w-44 rounded-xl border border-white/[0.08] bg-surface-card p-1.5 shadow-2xl">
                         <button
-                          onClick={() => handleToggle(ch.id, ch.connected)}
+                          onClick={() => handleDisconnect(ch.id)}
                           className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-400 hover:bg-white/[0.04] hover:text-white"
                         >
                           <Power className="h-3.5 w-3.5" />
@@ -261,7 +279,7 @@ export default function ChannelsClient({
                     </div>
                   </div>
                   <button
-                    onClick={() => handleToggle(ch.id, ch.connected)}
+                    onClick={() => startConnect(ch.platform)}
                     className="rounded-lg border border-primary-500/30 bg-primary-500/10 px-3 py-1.5 text-xs font-medium text-primary-400 transition-all hover:bg-primary-500/20"
                   >
                     Reconnect
@@ -305,15 +323,7 @@ export default function ChannelsClient({
                     key={p.key}
                     onClick={() => {
                       if (alreadyConnected || isConnecting) return;
-                      setAddError(null);
-                      if (isOAuth) {
-                        window.location.href = `/api/integrations/${p.key}/authorize`;
-                      } else if (p.authType === "bot_token") {
-                        setTelegramChatId("");
-                        setTelegramModal(true);
-                      } else if (p.authType === "app_password") {
-                        handleConnectBluesky();
-                      }
+                      startConnect(p.key);
                     }}
                     disabled={alreadyConnected || isConnecting}
                     className={`flex items-center gap-3 rounded-xl border p-3 transition-all ${
