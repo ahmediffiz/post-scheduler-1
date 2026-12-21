@@ -3,6 +3,7 @@ import { channels, users } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { assertWithinLimit, PlanLimitError } from "@/lib/plans";
 import { graphGet, NO_FACEBOOK_PAGE_MESSAGE, NO_INSTAGRAM_ACCOUNT_MESSAGE } from "@/lib/meta-graph";
+import { encryptSecret } from "./crypto";
 
 /** A connect failure with a stable code the channels page maps to a user-facing message. */
 export class MetaConnectError extends Error {
@@ -177,11 +178,16 @@ export async function connectMetaAccounts(
       handle: account.handle,
       avatarUrl: account.avatarUrl,
       platformUserId: account.platformUserId,
-      accessToken: account.pageAccessToken,
+      accessToken: encryptSecret(account.pageAccessToken),
       refreshToken: null,
       tokenExpiresAt: null,
       connected: true,
-      metadata: account.metadata,
+      // metadata carries the Page token too (facebook.ts/instagram.ts read
+      // it from there), so it has to be wrapped as well.
+      metadata: {
+        ...account.metadata,
+        pageAccessToken: encryptSecret(account.metadata.pageAccessToken),
+      },
     };
 
     const [existing] = await db.select({ id: channels.id }).from(channels).where(

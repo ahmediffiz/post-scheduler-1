@@ -24,6 +24,7 @@ import { channels } from "@/db/schema";
 import { and, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { getPlatformOAuthConfig } from "./social-auth";
 import { GRAPH_BASE_URL } from "./meta-graph";
+import { decryptSecret, encryptSecret } from "./crypto";
 
 /** Renew once the token is inside this window, so a failure still leaves room to retry. */
 export const REFRESH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -250,17 +251,17 @@ export async function refreshChannelToken(channel: ChannelRow): Promise<string> 
       if (!channel.refreshToken) {
         throw new TokenRefreshError("No refresh token stored — reconnect required", true);
       }
-      result = await refreshOAuth2(channel.platform, channel.refreshToken);
+      result = await refreshOAuth2(channel.platform, decryptSecret(channel.refreshToken));
     } else if (strategy === "threads") {
       if (!channel.accessToken) {
         throw new TokenRefreshError("No stored token to exchange", true);
       }
-      result = await refreshThreads(channel.accessToken);
+      result = await refreshThreads(decryptSecret(channel.accessToken));
     } else {
       if (!channel.accessToken) {
         throw new TokenRefreshError("No stored token to exchange", true);
       }
-      result = await refreshMeta(channel.platform, channel.accessToken);
+      result = await refreshMeta(channel.platform, decryptSecret(channel.accessToken));
     }
 
     // Facebook and Instagram publish with metadata.pageAccessToken, not the
@@ -268,14 +269,18 @@ export async function refreshChannelToken(channel: ChannelRow): Promise<string> 
     // Renewing only the column would leave publishing on the stale copy.
     const metadata =
       channel.metadata?.pageAccessToken
-        ? { ...channel.metadata, pageAccessToken: result.accessToken }
+        ? { ...channel.metadata, pageAccessToken: encryptSecret(result.accessToken) }
         : channel.metadata;
 
     await db
       .update(channels)
       .set({
-        accessToken: result.accessToken,
-        refreshToken: result.refreshToken ?? channel.refreshToken,
+        accessToken: encryptSecret(result.accessToken),
+        // channel.refreshToken is already ciphertext; only a freshly issued
+        // one needs wrapping.
+        refreshToken: result.refreshToken
+          ? encryptSecret(result.refreshToken)
+          : channel.refreshToken,
         tokenExpiresAt: result.expiresAt,
         metadata,
         needsReconnect: false,

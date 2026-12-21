@@ -6,6 +6,7 @@ import { getAccountOwnerId } from "@/lib/team";
 import { assertWithinLimit, PlanLimitError } from "@/lib/plans";
 import { GRAPH_API_VERSION, GRAPH_BASE_URL } from "@/lib/meta-graph";
 import { connectMetaAccounts } from "@/lib/meta-connect";
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
 
 /**
  * Centralized multi-platform OAuth configuration.
@@ -383,7 +384,8 @@ export async function exchangeOAuthCode(
   if (existing.length) {
     channelId = existing[0].id;
     await db.update(channels).set({
-      accessToken, refreshToken,
+      accessToken: encryptSecret(accessToken),
+      refreshToken: encryptSecret(refreshToken),
       tokenExpiresAt: new Date(Date.now() + expiresIn * 1000),
       connected: true, name: userName, handle: userHandle,
     }).where(eq(channels.id, channelId));
@@ -399,7 +401,9 @@ export async function exchangeOAuthCode(
 
     const [inserted] = await db.insert(channels).values({
       userId: ownerId, platform, name: userName, handle: userHandle,
-      platformUserId, accessToken, refreshToken,
+      platformUserId,
+      accessToken: encryptSecret(accessToken),
+      refreshToken: encryptSecret(refreshToken),
       tokenExpiresAt: new Date(Date.now() + expiresIn * 1000),
       connected: true, followers: 0,
     }).returning();
@@ -500,7 +504,9 @@ export async function getValidAccessToken(platform: string, channelId: number): 
 
   const expiringSoon =
     channel.tokenExpiresAt && channel.tokenExpiresAt.getTime() < Date.now() + 5 * 60 * 1000;
-  if (!expiringSoon || !canRefresh(platform)) return channel.accessToken;
+  // Stored encrypted; rows written before ENCRYPTION_KEY existed pass through
+  // unchanged, so this is safe on a mixed table.
+  if (!expiringSoon || !canRefresh(platform)) return decryptSecret(channel.accessToken);
 
   // The daily refresh job should have renewed this already; this is the
   // backstop for a channel connected since the last run.
@@ -514,6 +520,6 @@ export async function getValidAccessToken(platform: string, channelId: number): 
     }
     // Transient failure: the stored token may still have minutes left on it,
     // so let the platform call be the judge rather than failing here.
-    return channel.accessToken;
+    return decryptSecret(channel.accessToken);
   }
 }
