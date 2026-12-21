@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { posts } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateApiKey, hasScope } from "@/lib/api-auth";
 import { triggerWebhooks } from "@/lib/webhooks";
@@ -19,10 +19,20 @@ export async function GET(req: NextRequest) {
   const limit = parseInt(req.nextUrl.searchParams.get("limit") || "20");
   const status = req.nextUrl.searchParams.get("status");
 
-  let query = db.select().from(posts).where(eq(posts.userId, ownerId)).orderBy(desc(posts.createdAt)).limit(Math.min(limit, 100)).$dynamic();
-  if (status) query = query.where(eq(posts.status, status));
-
-  const results = await query;
+  // Both conditions must go into a single where(). Drizzle *replaces* the
+  // clause on a second .where() rather than AND-ing it, so chaining the status
+  // filter used to drop the ownership filter entirely — any valid API key
+  // listing ?status=published got every account's posts.
+  const results = await db
+    .select()
+    .from(posts)
+    .where(
+      status
+        ? and(eq(posts.userId, ownerId), eq(posts.status, status))
+        : eq(posts.userId, ownerId)
+    )
+    .orderBy(desc(posts.createdAt))
+    .limit(Math.min(limit, 100));
   return NextResponse.json({
     data: results.map(p => ({
       id: p.id, content: p.content, status: p.status,

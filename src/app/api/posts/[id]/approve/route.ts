@@ -1,16 +1,28 @@
 import { db } from "@/db";
 import { posts } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { BAD_ID, NOT_FOUND, parseId, requireOwner } from "@/lib/api-guard";
 
-/** Submit for approval / approve / reject a post */
+/**
+ * Submit for approval / approve / reject a post.
+ *
+ * This had no auth at all, so a post id was enough for anyone to approve
+ * someone else's post — including flipping a pending post to "scheduled",
+ * which hands it to the publish cron and out to their real accounts.
+ */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const { action, note } = await req.json();
-  const postId = parseInt(id);
+  const auth = await requireOwner(req);
+  if (auth instanceof NextResponse) return auth;
 
-  const [post] = await db.select().from(posts).where(eq(posts.id, postId)).limit(1);
-  if (!post) return NextResponse.json({ error: "Post not found" }, { status: 404 });
+  const postId = parseId((await params).id);
+  if (postId === null) return BAD_ID;
+
+  const { action, note } = await req.json();
+
+  const scope = and(eq(posts.id, postId), eq(posts.userId, auth.ownerId));
+  const [post] = await db.select().from(posts).where(scope).limit(1);
+  if (!post) return NOT_FOUND;
 
   if (action === "submit") {
     await db.update(posts).set({
@@ -18,7 +30,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       approvalStatus: "pending",
       approvalNote: note || null,
       updatedAt: new Date(),
-    }).where(eq(posts.id, postId));
+    }).where(scope);
     return NextResponse.json({ status: "pending_approval" });
   }
 
@@ -27,8 +39,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       status: post.scheduledAt ? "scheduled" : "approved",
       approvalStatus: "approved",
       approvalNote: note || null,
+      approvedBy: auth.userId,
       updatedAt: new Date(),
-    }).where(eq(posts.id, postId));
+    }).where(scope);
     return NextResponse.json({ status: "approved" });
   }
 
@@ -37,8 +50,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       status: "rejected",
       approvalStatus: "rejected",
       approvalNote: note || "Rejected without note",
+      approvedBy: auth.userId,
       updatedAt: new Date(),
-    }).where(eq(posts.id, postId));
+    }).where(scope);
     return NextResponse.json({ status: "rejected" });
   }
 

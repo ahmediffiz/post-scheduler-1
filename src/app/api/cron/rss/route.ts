@@ -1,7 +1,7 @@
 import { db } from "@/db";
 import { rssFeeds, posts } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 /** Simple RSS XML parser — extracts items from RSS/Atom feeds */
 function parseRSSItems(xml: string): Array<{ title: string; link: string; description: string }> {
@@ -19,7 +19,19 @@ function parseRSSItems(xml: string): Array<{ title: string; link: string; descri
   return items.slice(0, 5); // Process latest 5
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  // Fetches every enabled feed and can create posts, so it is not something
+  // an anonymous caller should be able to trigger. Fails closed: without a
+  // configured secret the endpoint stays shut.
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return NextResponse.json({ error: "CRON_SECRET is not configured" }, { status: 503 });
+  }
+  const key = req.nextUrl.searchParams.get("key");
+  if (req.headers.get("authorization") !== `Bearer ${cronSecret}` && key !== cronSecret) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const feeds = await db.select().from(rssFeeds).where(eq(rssFeeds.enabled, true));
   const results: Array<{ feedId: number; newPosts: number; error?: string }> = [];
 
