@@ -63,6 +63,12 @@ export const channels = pgTable("channels", {
   accessToken: text("access_token"),
   refreshToken: text("refresh_token"),
   tokenExpiresAt: timestamp("token_expires_at"),
+  // Set when a refresh fails in a way the user has to resolve (revoked access,
+  // a token that expired before anything could renew it). The dashboard shows
+  // a reconnect prompt instead of letting the next scheduled post fail.
+  needsReconnect: boolean("needs_reconnect").default(false).notNull(),
+  lastRefreshAt: timestamp("last_refresh_at"),
+  lastRefreshError: text("last_refresh_error"),
   platformUserId: varchar("platform_user_id", { length: 255 }),
   // Platform-specific extras that don't fit the generic columns above, e.g.
   // { pageId, pageAccessToken } for Facebook, { igUserId } for Instagram,

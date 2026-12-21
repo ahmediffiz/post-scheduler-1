@@ -488,37 +488,32 @@ export async function getValidAccessToken(platform: string, channelId: number): 
   const [channel] = await db.select().from(channels).where(eq(channels.id, channelId)).limit(1);
   if (!channel?.accessToken) throw new Error(`${platform} channel is not connected — reconnect it`);
 
-  const expiringSoon = channel.tokenExpiresAt && channel.tokenExpiresAt.getTime() < Date.now() + 5 * 60 * 1000;
-  if (!expiringSoon || !channel.refreshToken) return channel.accessToken;
+  // Imported lazily: token-refresh.ts needs getPlatformOAuthConfig from this
+  // module, so a static import either way would be circular.
+  const { canRefresh, refreshChannelToken, TokenRefreshError } = await import("./token-refresh");
 
-  const config = getPlatformOAuthConfig(platform);
-  if (!config?.tokenUrl || !config.clientId) return channel.accessToken;
+  if (channel.needsReconnect) {
+    throw new Error(
+      `Your ${platform} connection has expired — reconnect it from the Channels page.`
+    );
+  }
 
+  const expiringSoon =
+    channel.tokenExpiresAt && channel.tokenExpiresAt.getTime() < Date.now() + 5 * 60 * 1000;
+  if (!expiringSoon || !canRefresh(platform)) return channel.accessToken;
+
+  // The daily refresh job should have renewed this already; this is the
+  // backstop for a channel connected since the last run.
   try {
-    const res = await fetch(config.tokenUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "refresh_token",
-        refresh_token: channel.refreshToken,
-        client_id: config.clientId,
-        client_secret: config.clientSecret,
-      }),
-    });
-    if (!res.ok) return channel.accessToken;
-
-    const tokens = await res.json();
-    if (!tokens.access_token) return channel.accessToken;
-
-    await db.update(channels).set({
-      accessToken: tokens.access_token,
-      refreshToken: tokens.refresh_token || channel.refreshToken,
-      tokenExpiresAt: new Date(Date.now() + (tokens.expires_in || 3600) * 1000),
-    }).where(eq(channels.id, channelId));
-
-    return tokens.access_token as string;
-  } catch (e) {
-    console.error(`${platform} token refresh failed:`, e);
+    return await refreshChannelToken(channel);
+  } catch (err) {
+    if (err instanceof TokenRefreshError && err.permanent) {
+      throw new Error(
+        `Your ${platform} connection has expired — reconnect it from the Channels page.`
+      );
+    }
+    // Transient failure: the stored token may still have minutes left on it,
+    // so let the platform call be the judge rather than failing here.
     return channel.accessToken;
   }
 }

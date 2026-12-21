@@ -23,8 +23,23 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await getTelegramBotInfo();
+    const bot = await getTelegramBotInfo();
     const chat = await getTelegramChat(chatId);
+
+    // getChat succeeds when handed the bot's own ID — a bot is a valid chat —
+    // so this used to connect cleanly and then fail at publish time with
+    // "the bot can't send messages to the bot". Reject it at connect instead,
+    // where we can explain what to paste.
+    if (String(chat.id) === String(bot.id) || chat.type === "bot") {
+      return NextResponse.json(
+        {
+          error:
+            `That is the bot's own ID, not a destination. Add @${bot.username} to your ` +
+            `channel or group (as an admin), then paste that chat's ID or @username here.`,
+        },
+        { status: 400 }
+      );
+    }
 
     const name = chat.title || chat.username || chat.first_name || "Telegram";
     const handle = chat.username ? `@${chat.username}` : `Chat ${chat.id}`;
