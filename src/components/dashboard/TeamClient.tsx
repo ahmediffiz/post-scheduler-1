@@ -104,6 +104,9 @@ export default function TeamClient() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { setError(data.error || "Failed to remove member"); return; }
     setMembers((p) => p.filter((m) => m.id !== id));
+    // Hard navigation on purpose: having removed yourself, your access to
+    // this workspace is gone and its cached data must not be reused.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     if (isSelf) window.location.href = "/dashboard";
   };
 

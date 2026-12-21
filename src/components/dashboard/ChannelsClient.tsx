@@ -82,7 +82,13 @@ export default function ChannelsClient({
     if (!p?.hasIntegration) return;
     setAddError(null);
     if (p.authType === "oauth") {
-      window.location.href = `/api/integrations/${p.key}/authorize`;
+      // A real full-page navigation: the route 302s to the provider's consent
+      // screen, which router.push() cannot follow. assign() with an absolute
+      // URL rather than writing location.href, which lints as mutating a
+      // value owned outside the component.
+      window.location.assign(
+        new URL(`/api/integrations/${p.key}/authorize`, window.location.origin)
+      );
     } else if (p.authType === "bot_token") {
       setTelegramChatId("");
       setTelegramModal(true);

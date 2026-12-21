@@ -66,7 +66,9 @@ export default function BillingClient() {
         transactionId: data.transactionId,
         clientToken: data.clientToken,
         environment: data.environment,
-        // The webhook applies the plan; reload to pick it up.
+        // The webhook applies the plan server-side, so a hard reload is the
+        // point here — a client-side transition would re-render the old plan.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         onCompleted: () => window.location.assign("/dashboard/billing?checkout=success"),
       });
     } catch (e) {
