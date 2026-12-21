@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 const values = [
   { icon: Sparkles, title: "AI-First", description: "We integrate cutting-edge AI into every workflow — from content creation to analytics — so you can produce better content in less time." },
-  { icon: Globe, title: "Multi-Platform", description: "One dashboard for 14+ social networks. Write once, adapt for each platform, and publish everywhere simultaneously." },
+  { icon: Globe, title: "Multi-Platform", description: "One dashboard for 12 social networks. Write once, adapt for each platform, and publish everywhere simultaneously." },
   { icon: Users, title: "Team-Centric", description: "Built for collaboration with workspaces, role-based permissions, approval workflows, and real-time activity tracking." },
   { icon: BarChart3, title: "Data-Driven", description: "Comprehensive analytics, sentiment analysis, and competitor tracking give you the insights to grow smarter, not harder." },
   { icon: Zap, title: "Content Tools", description: "RSS feeds, evergreen recycling, time slots, templates, and a public API help you keep your posting consistent." },
@@ -23,7 +23,7 @@ const values = [
 // meaningful marketing signal. Swap back to live counts (see @/lib/stats)
 // once there's real traction to show.
 const stats = [
-  { value: "14+", label: "Platforms" },
+  { value: "12", label: "Platforms" },
   { value: "AI-Powered", label: "Content Creation" },
   { value: "24/7", label: "Scheduled Publishing" },
 ];
@@ -59,7 +59,7 @@ export default function AboutPage() {
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-400">
             Scheduliz is an AI-powered social media scheduling platform that helps creators,
-            marketers, and agencies plan, create, publish, and analyze content across 14+
+            marketers, and agencies plan, create, publish, and analyze content across 12
             social networks — all from one unified dashboard.
           </p>
         </div>

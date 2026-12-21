@@ -7,6 +7,7 @@ import { assertWithinLimit, PlanLimitError } from "@/lib/plans";
 import { GRAPH_API_VERSION, GRAPH_BASE_URL } from "@/lib/meta-graph";
 import { connectMetaAccounts } from "@/lib/meta-connect";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { isPlatformRetired } from "@/lib/platforms";
 
 /**
  * Centralized multi-platform OAuth configuration.
@@ -181,6 +182,9 @@ export function getPlatformOAuthConfig(platform: string): PlatformOAuthConfig | 
 
 /** Check if a platform has its credentials configured */
 export function isPlatformConfigured(platform: string): boolean {
+  // A retired platform stays unavailable even with credentials present —
+  // its API no longer accepts us, so offering it would only produce failures.
+  if (isPlatformRetired(platform)) return false;
   const config = getPlatformOAuthConfig(platform);
   if (!config) return false;
   // Bot token platforms

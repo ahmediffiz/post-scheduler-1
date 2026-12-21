@@ -40,7 +40,7 @@ export const PLANS: Record<string, PlanConfig> = {
     lsVariantIdMonthly: process.env.LS_STARTER_MONTHLY_VARIANT_ID || "",
     lsVariantIdYearly: process.env.LS_STARTER_YEARLY_VARIANT_ID || "",
     features: [
-      "All 14 platforms supported",
+      "All 12 platforms supported",
       "Connect up to 10 accounts across all platforms",
       "200 posts / month",
       "AI text generation (captions & content)",
@@ -71,7 +71,7 @@ export const PLANS: Record<string, PlanConfig> = {
     lsVariantIdMonthly: process.env.LS_PRO_MONTHLY_VARIANT_ID || "",
     lsVariantIdYearly: process.env.LS_PRO_YEARLY_VARIANT_ID || "",
     features: [
-      "All 14 platforms supported",
+      "All 12 platforms supported",
       "Connect up to 25 accounts across all platforms",
       "Unlimited posts",
       "AI text generation (captions & content)",
@@ -103,7 +103,7 @@ export const PLANS: Record<string, PlanConfig> = {
     lsVariantIdMonthly: process.env.LS_BUSINESS_MONTHLY_VARIANT_ID || "",
     lsVariantIdYearly: process.env.LS_BUSINESS_YEARLY_VARIANT_ID || "",
     features: [
-      "All 14 platforms supported",
+      "All 12 platforms supported",
       "Connect up to 50 accounts across all platforms",
       "Unlimited posts",
       "AI text generation (captions & content)",
