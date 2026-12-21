@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import PlatformIcon, { getPlatformConfig } from "./PlatformIcon";
 import { PLATFORM_LIMITS, getStrictestCharLimit } from "@/lib/platforms";
-import { PLATFORM_IMAGE_LIMIT_MB, getMediaWarnings, maxSizeForMime } from "@/lib/media-limits";
+import { PLATFORM_IMAGE_LIMIT_MB, getMediaBlockers, getMediaWarnings, maxSizeForMime } from "@/lib/media-limits";
 import { useTimeZone } from "./TimezoneProvider";
 import { zonedLocalToUtc, formatInTz } from "@/lib/timezone";
 import { compressImage } from "@/lib/compress-image";
@@ -415,7 +415,13 @@ export default function ComposeClient() {
     }
   };
 
-  const mediaWarnings = getMediaWarnings(media, selectedPlatforms);
+  // Blockers are certain to fail (YouTube with no video attached, say), so
+  // they disable publishing rather than asking for confirmation. Warnings stay
+  // advisory — the platform *might* still accept them.
+  const mediaBlockers = getMediaBlockers(media, selectedPlatforms);
+  const mediaWarnings = getMediaWarnings(media, selectedPlatforms).filter(
+    (w) => !mediaBlockers.includes(w)
+  );
   const confirmMediaWarnings = () =>
     mediaWarnings.length === 0 ||
     window.confirm(`Some media may be rejected:\n\n• ${mediaWarnings.join("\n• ")}\n\nContinue anyway?`);
@@ -999,6 +1005,16 @@ export default function ComposeClient() {
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            {mediaBlockers.length > 0 && (
+              <div role="alert" className="mt-2 rounded-lg border border-red-500/40 bg-red-500/10 p-2 text-xs text-red-300">
+                <p className="mb-1 font-medium">Fix these before publishing:</p>
+                <ul className="list-disc space-y-0.5 pl-4">
+                  {mediaBlockers.map((b, i) => (
+                    <li key={i}>{b}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {mediaWarnings.length > 0 && (
               <div role="alert" className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-300">
                 <p className="mb-1 font-medium">Some networks may reject this media:</p>
@@ -1059,7 +1075,7 @@ export default function ComposeClient() {
             {scheduledAt && (
               <button
                 onClick={() => handleSave("scheduled")}
-                disabled={saving || publishing || !content.trim() || needsPinterestBoard}
+                disabled={saving || publishing || !content.trim() || needsPinterestBoard || mediaBlockers.length > 0}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-sm font-semibold text-blue-400 transition-all hover:bg-blue-500/20 disabled:opacity-40"
               >
                 <Clock className="h-4 w-4" />
@@ -1068,7 +1084,7 @@ export default function ComposeClient() {
             )}
             <button
               onClick={handlePublishNow}
-              disabled={saving || publishing || !content.trim() || needsPinterestBoard}
+              disabled={saving || publishing || !content.trim() || needsPinterestBoard || mediaBlockers.length > 0}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-primary-600/25 transition-all hover:bg-primary-500 disabled:opacity-40"
             >
               {publishing ? (
