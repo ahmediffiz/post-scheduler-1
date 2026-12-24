@@ -12,7 +12,7 @@ const plans = [
     yearlyPrice: 7,
     savePercent: 22,
     features: [
-      "All 14 platforms supported",
+      "All 12 platforms supported",
       "Connect up to 10 accounts across all platforms",
       "200 posts / month",
       "AI text generation (captions & content)",
@@ -34,7 +34,7 @@ const plans = [
     yearlyPrice: 23,
     savePercent: 21,
     features: [
-      "All 14 platforms supported",
+      "All 12 platforms supported",
       "Connect up to 25 accounts across all platforms",
       "Unlimited posts",
       "AI text generation (captions & content)",
@@ -57,7 +57,7 @@ const plans = [
     yearlyPrice: 47,
     savePercent: 20,
     features: [
-      "All 14 platforms supported",
+      "All 12 platforms supported",
       "Connect up to 50 accounts across all platforms",
       "Unlimited posts",
       "AI text generation (captions & content)",

@@ -9,6 +9,7 @@ import {
   NO_FACEBOOK_PAGE_MESSAGE,
   NO_INSTAGRAM_ACCOUNT_MESSAGE,
 } from "./meta-graph";
+import { decryptSecret } from "./crypto";
 import { prepareInstagramImage } from "./instagram-media";
 
 const CONTAINER_POLL_INTERVAL_MS = 2_000;
@@ -30,7 +31,8 @@ async function getInstagramAccount(channelId: number) {
   const pageAccessToken = channel?.metadata?.pageAccessToken;
   if (!pageId || !pageAccessToken) throw new Error(NO_FACEBOOK_PAGE_MESSAGE);
   if (!igUserId) throw new Error(NO_INSTAGRAM_ACCOUNT_MESSAGE);
-  return { igUserId, pageAccessToken };
+  // Page tokens are stored encrypted; Graph needs the plaintext.
+  return { igUserId, pageAccessToken: decryptSecret(pageAccessToken) };
 }
 
 function isVideoUrl(url: string): boolean {

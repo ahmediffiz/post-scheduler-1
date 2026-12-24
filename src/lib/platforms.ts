@@ -9,6 +9,12 @@ export interface PlatformLimits {
   hasIntegration: boolean;
   /** "oauth" | "bot_token" | "app_password" */
   authType: string;
+  /**
+   * Set when the platform's API is closed to us and the integration cannot
+   * work, whatever the credentials say. The publisher code is kept so the
+   * platform can be restored by clearing this field if access reopens.
+   */
+  retiredReason?: string;
 }
 
 export const PLATFORM_LIMITS: Record<string, PlatformLimits> = {
@@ -42,7 +48,11 @@ export const PLATFORM_LIMITS: Record<string, PlatformLimits> = {
   },
   reddit: {
     maxChars: 40000, maxImages: 20, maxVideoSizeMB: 1024, supportsVideo: true,
-    label: "Reddit", emoji: "🟠", hasIntegration: true, authType: "oauth",
+    label: "Reddit", emoji: "🟠", hasIntegration: false, authType: "oauth",
+    // Reddit stopped accepting new public API applications on 2026-10-31 and
+    // closes public access in March 2027. Commercial use needs a separate
+    // agreement regardless of the free tier's rate limit.
+    retiredReason: "Reddit has closed its API to new applications.",
   },
   discord: {
     maxChars: 2000, maxImages: 10, maxVideoSizeMB: 100, supportsVideo: true,
@@ -66,9 +76,23 @@ export const PLATFORM_LIMITS: Record<string, PlatformLimits> = {
   },
   medium: {
     maxChars: 100000, maxImages: 20, maxVideoSizeMB: 0, supportsVideo: false,
-    label: "Medium", emoji: "📝", hasIntegration: true, authType: "oauth",
+    label: "Medium", emoji: "📝", hasIntegration: false, authType: "oauth",
+    // Medium no longer issues integration tokens or allows new integrations.
+    retiredReason: "Medium has discontinued its publishing API.",
   },
 };
+
+/** Platforms whose API is closed to us — never offered for connecting or posting. */
+export function isPlatformRetired(platform: string): boolean {
+  return !!PLATFORM_LIMITS[platform]?.retiredReason;
+}
+
+export function getPlatformRetiredReason(platform: string): string | null {
+  return PLATFORM_LIMITS[platform]?.retiredReason ?? null;
+}
+
+/** The platforms actually on offer, in display order. */
+export const ACTIVE_PLATFORMS = Object.keys(PLATFORM_LIMITS).filter((p) => !isPlatformRetired(p));
 
 export function getPlatformLimit(platform: string): PlatformLimits {
   return (

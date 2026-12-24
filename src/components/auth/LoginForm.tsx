@@ -55,7 +55,7 @@ export default function LoginForm() {
             <span className="gradient-text">social command center</span>
           </h2>
           <p className="mt-4 max-w-md text-lg text-slate-400">
-            Schedule, create, and analyze your social media content across 14+
+            Schedule, create, and analyze your social media content across 12
             platforms — all from one dashboard.
           </p>
           <div className="mt-10 flex items-center gap-4">

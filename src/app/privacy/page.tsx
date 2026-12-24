@@ -66,7 +66,7 @@ To delete this data, see our Data Deletion page: https://scheduliz.com/data-dele
     content: `We implement industry-standard security measures to protect your information:
 
 • All data in transit is encrypted via TLS/HTTPS.
-• OAuth access tokens are stored in our database, which is encrypted at rest by our database provider. Tokens are never exposed to other users.
+• OAuth access and refresh tokens are encrypted by us before they are written to the database (AES-256-GCM), in addition to the encryption at rest provided by our database host. Tokens are never exposed to other users and are never sent to your browser.
 • Passwords are hashed using bcrypt with a salt factor of 12.
 • API keys are stored as SHA-256 hashes — we never store raw API keys.
 • We use session-based authentication with secure, HTTP-only cookies.

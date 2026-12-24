@@ -74,6 +74,9 @@ export default function DashboardShell({
     setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+      // Hard navigation on purpose: the session is gone, so every cached
+      // server payload and piece of React state must go with it.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = "/login";
     } catch {
       setLoggingOut(false);

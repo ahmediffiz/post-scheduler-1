@@ -1,17 +1,46 @@
 import { db } from "@/db";
 import { sentimentLogs, posts } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { requireOwner } from "@/lib/api-guard";
+import { requireAiAccess } from "@/lib/ai-guard";
 import { isAIConfigured, generateText, stripCodeFences } from "@/lib/ai";
 import { aiErrorResponse } from "@/lib/ai-errors";
 
-export async function GET() {
-  const all = await db.select().from(sentimentLogs).orderBy(desc(sentimentLogs.analyzedAt)).limit(50);
+export async function GET(req: NextRequest) {
+  const auth = await requireOwner(req);
+  if (auth instanceof NextResponse) return auth;
+
+  // sentimentLogs has no owner column of its own, so ownership comes from the
+  // post it analyses. Without the join this returned every account's logs.
+  const all = await db
+    .select({
+      id: sentimentLogs.id,
+      postId: sentimentLogs.postId,
+      platform: sentimentLogs.platform,
+      positive: sentimentLogs.positive,
+      negative: sentimentLogs.negative,
+      neutral: sentimentLogs.neutral,
+      overallScore: sentimentLogs.overallScore,
+      topKeywords: sentimentLogs.topKeywords,
+      analyzedAt: sentimentLogs.analyzedAt,
+    })
+    .from(sentimentLogs)
+    .innerJoin(posts, eq(sentimentLogs.postId, posts.id))
+    .where(eq(posts.userId, auth.ownerId))
+    .orderBy(desc(sentimentLogs.analyzedAt))
+    .limit(50);
   return NextResponse.json(all);
 }
 
 /** Analyze sentiment of a post's engagement using AI */
 export async function POST(req: NextRequest) {
+  const auth = await requireAiAccess(req);
+  if (auth instanceof NextResponse) return auth;
+
+  const owner = await requireOwner(req);
+  if (owner instanceof NextResponse) return owner;
+
   if (!isAIConfigured()) {
     return NextResponse.json({ error: "AI not configured. Add GEMINI_API_KEY." }, { status: 503 });
   }
@@ -19,7 +48,11 @@ export async function POST(req: NextRequest) {
   const { postId } = await req.json();
   if (!postId) return NextResponse.json({ error: "postId required" }, { status: 400 });
 
-  const [post] = await db.select().from(posts).where(eq(posts.id, postId)).limit(1);
+  const [post] = await db
+    .select()
+    .from(posts)
+    .where(and(eq(posts.id, postId), eq(posts.userId, owner.ownerId)))
+    .limit(1);
   if (!post) return NextResponse.json({ error: "Post not found" }, { status: 404 });
 
   let text: string;

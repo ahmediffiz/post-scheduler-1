@@ -4,6 +4,7 @@ import { join } from "path";
 import { db } from "@/db";
 import { channels, oauthStates } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
+import { getValidAccessToken } from "@/lib/social-auth";
 
 const TWITTER_CLIENT_ID = process.env.TWITTER_CLIENT_ID || "";
 const TWITTER_CLIENT_SECRET = process.env.TWITTER_CLIENT_SECRET || "";
@@ -110,43 +111,17 @@ export async function exchangeTwitterCode(code: string, state: string, redirectU
   return { user: twitterUser, userId: oauthState.userId };
 }
 
-export async function refreshTwitterToken(channelId: number) {
-  const channelRows = await db.select().from(channels).where(eq(channels.id, channelId)).limit(1);
-  if (!channelRows.length || !channelRows[0].refreshToken) throw new Error("No refresh token available");
-  const channel = channelRows[0];
-
-  const basicAuth = Buffer.from(`${TWITTER_CLIENT_ID}:${TWITTER_CLIENT_SECRET}`).toString("base64");
-  const res = await fetch("https://api.x.com/2/oauth2/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: `Basic ${basicAuth}` },
-    body: new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: channel.refreshToken!,
-      client_id: TWITTER_CLIENT_ID,
-    }),
-  });
-
-  if (!res.ok) throw new Error("Token refresh failed");
-  const tokens = await res.json();
-
-  await db.update(channels).set({
-    accessToken: tokens.access_token,
-    refreshToken: tokens.refresh_token,
-    tokenExpiresAt: new Date(Date.now() + tokens.expires_in * 1000),
-  }).where(eq(channels.id, channelId));
-
-  return tokens.access_token as string;
-}
-
+/**
+ * X token renewal goes through the shared helper rather than a private copy.
+ *
+ * The copy that used to live here persisted `tokens.refresh_token` verbatim.
+ * X rotates that value on every refresh but omits it from some responses, so
+ * an omission overwrote the stored token with undefined and permanently
+ * disconnected the channel. It also discarded the response body behind a bare
+ * "Token refresh failed", which is what made these failures undiagnosable.
+ */
 export async function getValidTwitterToken(channelId: number): Promise<string> {
-  const channelRows = await db.select().from(channels).where(eq(channels.id, channelId)).limit(1);
-  if (!channelRows.length || !channelRows[0].accessToken) throw new Error("Channel not connected");
-  const channel = channelRows[0];
-
-  if (channel.tokenExpiresAt && channel.tokenExpiresAt.getTime() < Date.now() + 5 * 60 * 1000) {
-    return refreshTwitterToken(channelId);
-  }
-  return channel.accessToken!;
+  return getValidAccessToken("twitter", channelId);
 }
 
 /**

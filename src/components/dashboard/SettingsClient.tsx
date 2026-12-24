@@ -220,6 +220,9 @@ export default function SettingsClient({ user }: { user: ProfileUser }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to delete account");
+      // Hard navigation on purpose: the account no longer exists, so no
+      // client-side cache of it should survive the transition.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = "/";
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Failed to delete account");

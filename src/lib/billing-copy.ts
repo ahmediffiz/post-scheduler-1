@@ -41,7 +41,7 @@ export const FREE_COPY: BillingCopy = {
   ctaTrustLine: "Free during early access — all features, no card required",
   signupBullet: "Free during early access",
   pricingSubtitle:
-    "Every plan includes all 14 platforms. Scheduliz is free during early access — all features, no credit card required.",
+    "Every plan includes all 12 platforms. Scheduliz is free during early access — all features, no credit card required.",
   pricingCardButton: "Free during early access",
   pricingFinePrint:
     "Early access: every feature is free for all accounts right now, with no plan limits and no credit card. Paid plans at the prices above will start later, and we'll give notice before anything is charged.",
@@ -57,7 +57,7 @@ export const TRIAL_COPY: BillingCopy = {
   heroTrustLine: "No credit card required · Cancel anytime · Setup in 2 minutes",
   ctaTrustLine: "No credit card required · 14-day free trial · Cancel anytime",
   signupBullet: "14-day free trial",
-  pricingSubtitle: "Every plan includes all 14 platforms. Start with a 14-day free trial, no credit card required.",
+  pricingSubtitle: "Every plan includes all 12 platforms. Start with a 14-day free trial, no credit card required.",
   pricingCardButton: "Start Free Trial",
   pricingFinePrint: "Every plan starts with a 14-day free trial. $0 today, no credit card required, cancel anytime.",
   pricingXNote: "X (Twitter) posts are metered because X charges per post. X is not included in the free trial.",

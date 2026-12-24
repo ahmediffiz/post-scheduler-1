@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { getBrowserTimeZone } from "@/lib/timezone";
 import Image from "next/image";
@@ -15,8 +15,15 @@ const socialProviders = [
   { label: "X", icon: XTwitterIcon, color: "#ffffff", href: "/api/auth/social/twitter" },
 ];
 
+/**
+ * The time zone never changes while the page is open, so there is nothing to
+ * subscribe to — this exists only to satisfy useSyncExternalStore's signature.
+ * Defined at module scope so it stays referentially stable across renders.
+ */
+const noSubscription = () => () => {};
+
 const features = [
-  "14+ social media platforms",
+  "12 social media platforms",
   "AI content generation",
   "Visual calendar scheduling",
   "Comprehensive analytics",
@@ -27,9 +34,12 @@ export default function SignupForm() {
   const billing = useBillingCopy();
   const searchParams = useSearchParams();
   const error = searchParams.get("error");
-  // Detected from the browser (never guessed from country); stored on the profile at signup.
-  const [timeZone, setTimeZone] = useState("UTC");
-  useEffect(() => setTimeZone(getBrowserTimeZone()), []);
+  // Detected from the browser (never guessed from country); stored on the
+  // profile at signup. The zone is a client-only value, so reading it during
+  // render would disagree with the server's HTML. useSyncExternalStore serves
+  // "UTC" on the server and the real zone on the client, which avoids both the
+  // hydration mismatch and setting state from an effect.
+  const timeZone = useSyncExternalStore(noSubscription, getBrowserTimeZone, () => "UTC");
   const redirect = searchParams.get("redirect") || "/dashboard";
   const prefillEmail = searchParams.get("email") || "";
 

@@ -2,9 +2,9 @@
 
 import {
   XTwitterIcon, InstagramIcon, LinkedInIcon, FacebookIcon,
-  YouTubeIcon, TikTokIcon, PinterestIcon, RedditIcon,
+  YouTubeIcon, TikTokIcon, PinterestIcon,
   DiscordIcon, ThreadsIcon, BlueskyIcon, MastodonIcon,
-  TelegramIcon, MediumIcon,
+  TelegramIcon,
 } from "@/components/icons/SocialIcons";
 import type { SVGProps } from "react";
 
@@ -18,13 +18,11 @@ const platforms: { name: string; icon: React.FC<SVGProps<SVGSVGElement>>; color:
   { name: "YouTube",      icon: YouTubeIcon,    color: "#FF0000" },
   { name: "TikTok",       icon: TikTokIcon,     color: "#ffffff" },
   { name: "Pinterest",    icon: PinterestIcon,  color: "#BD081C" },
-  { name: "Reddit",       icon: RedditIcon,     color: "#FF4500" },
   { name: "Discord",      icon: DiscordIcon,    color: "#5865F2" },
   { name: "Threads",      icon: ThreadsIcon,    color: "#ffffff" },
   { name: "Bluesky",      icon: BlueskyIcon,    color: "#0085FF" },
   { name: "Mastodon",     icon: MastodonIcon,   color: "#6364FF" },
   { name: "Telegram",     icon: TelegramIcon,   color: "#26A5E4" },
-  { name: "Medium",       icon: MediumIcon,     color: "#ffffff" },
 ];
 
 function PlatformPill({
@@ -57,7 +55,7 @@ export default function Platforms() {
           <span>Integrations</span>
         </div>
         <h2 className="mt-6 text-3xl font-bold text-white sm:text-4xl">
-          Connect to <span className="gradient-text">14+ platforms</span>
+          Connect to <span className="gradient-text">12 platforms</span>
         </h2>
         <p className="mx-auto mt-4 max-w-2xl text-slate-400">
           Manage all your social media channels from one unified dashboard. Publish

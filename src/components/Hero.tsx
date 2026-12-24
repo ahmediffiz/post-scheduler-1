@@ -15,7 +15,7 @@ import DashboardPreview from "@/components/mockups/DashboardPreview";
 // meaningful marketing signal. Swap back to live counts (see @/lib/stats)
 // once there's real traction to show.
 const stats = [
-  { value: "14+", label: "Platforms" },
+  { value: "12", label: "Platforms" },
   { value: "AI-Powered", label: "Content Creation" },
   { value: "24/7", label: "Scheduled Publishing" },
 ];
@@ -57,7 +57,7 @@ export default function Hero() {
 
         {/* Subheadline */}
         <p className="mx-auto mt-6 max-w-2xl text-center text-lg leading-relaxed text-slate-400">
-          Plan, generate, and schedule posts for 14+ social media
+          Plan, generate, and schedule posts for 12 social media
           networks. AI-powered content creation, visual calendar, analytics, and
           team collaboration — all in one place.
         </p>

@@ -3,6 +3,7 @@ import { channels } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getPublicMediaUrl } from "./media";
 import { graphPost, NO_FACEBOOK_PAGE_MESSAGE } from "./meta-graph";
+import { decryptSecret } from "./crypto";
 
 async function getFacebookPage(channelId: number) {
   const [channel] = await db.select().from(channels).where(eq(channels.id, channelId)).limit(1);
@@ -11,7 +12,8 @@ async function getFacebookPage(channelId: number) {
   if (!pageId || !pageAccessToken) {
     throw new Error(NO_FACEBOOK_PAGE_MESSAGE);
   }
-  return { pageId, pageAccessToken };
+  // Page tokens are stored encrypted; Graph needs the plaintext.
+  return { pageId, pageAccessToken: decryptSecret(pageAccessToken) };
 }
 
 /**

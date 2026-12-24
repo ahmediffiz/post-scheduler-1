@@ -17,7 +17,8 @@ import { postToReddit } from "./reddit";
 import { postToThreads } from "./threads";
 import { postToMedium } from "./medium";
 import { metaChannelNeedsReconnect } from "./meta-graph";
-import { PLATFORM_LIMITS } from "./platforms";
+import { PLATFORM_LIMITS, getPlatformRetiredReason } from "./platforms";
+import { getMediaBlocker } from "./media-limits";
 import { derivePostStatus, type PostPublishStatus } from "./post-status";
 import { getLatestPublishResults } from "./publish-results";
 
@@ -40,6 +41,15 @@ export async function publishToPlatform(
   mediaUrls?: string[],
   options: PlatformOptions = {}
 ): Promise<{ externalId?: string; externalUrl?: string }> {
+  const retired = getPlatformRetiredReason(platform);
+  if (retired) throw new Error(retired);
+
+  // Catch attachment/platform mismatches before spending an API call, so the
+  // per-platform result explains what to change rather than echoing a raw
+  // provider error.
+  const blocker = getMediaBlocker(mediaUrls ?? [], platform);
+  if (blocker) throw new Error(blocker);
+
   switch (platform) {
     case "twitter": {
       const result = await postTweet(channelId, text, mediaUrls);

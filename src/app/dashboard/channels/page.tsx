@@ -36,7 +36,13 @@ export default async function ChannelsPage({
   const serialized = allChannels.map((c) => ({
     id: c.id, platform: c.platform, name: c.name, handle: c.handle,
     avatarUrl: c.avatarUrl, connected: c.connected, followers: c.followers,
-    needsReconnect: c.connected && metaChannelNeedsReconnect(c.platform, c.metadata),
+    // Two independent reasons a channel needs attention: Meta metadata that
+    // never arrived (no Page shared at connect), or a token the refresh job
+    // could not renew. Either one means publishing will fail.
+    needsReconnect:
+      c.connected &&
+      (c.needsReconnect || metaChannelNeedsReconnect(c.platform, c.metadata)),
+    reconnectReason: c.needsReconnect ? c.lastRefreshError : null,
     createdAt: c.createdAt.toISOString(),
   }));
 

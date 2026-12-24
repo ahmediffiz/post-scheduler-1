@@ -24,6 +24,8 @@ interface Channel {
   followers: number;
   /** Connected but missing the ids publishing needs (e.g. no Facebook Page / Instagram account). */
   needsReconnect?: boolean;
+  /** Why renewal failed, when the cause was an unrenewable token. */
+  reconnectReason?: string | null;
   createdAt: string;
 }
 
@@ -80,7 +82,13 @@ export default function ChannelsClient({
     if (!p?.hasIntegration) return;
     setAddError(null);
     if (p.authType === "oauth") {
-      window.location.href = `/api/integrations/${p.key}/authorize`;
+      // A real full-page navigation: the route 302s to the provider's consent
+      // screen, which router.push() cannot follow. assign() with an absolute
+      // URL rather than writing location.href, which lints as mutating a
+      // value owned outside the component.
+      window.location.assign(
+        new URL(`/api/integrations/${p.key}/authorize`, window.location.origin)
+      );
     } else if (p.authType === "bot_token") {
       setTelegramChatId("");
       setTelegramModal(true);
@@ -253,6 +261,7 @@ export default function ChannelsClient({
                 {ch.needsReconnect ? (
                   <button
                     onClick={() => startConnect(ch.platform)}
+                    title={ch.reconnectReason || undefined}
                     className="flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-medium text-amber-400 hover:bg-amber-500/25"
                   >
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />

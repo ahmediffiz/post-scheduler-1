@@ -1,6 +1,7 @@
 import { db } from "@/db";
 import { channels } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { decryptSecret, encryptSecret } from "./crypto";
 
 const BLUESKY_IDENTIFIER = process.env.BLUESKY_IDENTIFIER || "";
 const BLUESKY_APP_PASSWORD = process.env.BLUESKY_APP_PASSWORD || "";
@@ -49,8 +50,8 @@ async function getValidBlueskySession(channelId: number): Promise<BlueskySession
     channel.tokenExpiresAt.getTime() > Date.now() + 60 * 1000
   ) {
     return {
-      accessJwt: channel.accessToken,
-      refreshJwt: channel.refreshToken || "",
+      accessJwt: decryptSecret(channel.accessToken),
+      refreshJwt: decryptSecret(channel.refreshToken) || "",
       did: channel.platformUserId,
       handle: channel.handle.replace(/^@/, ""),
     };
@@ -59,8 +60,8 @@ async function getValidBlueskySession(channelId: number): Promise<BlueskySession
   const session = await createBlueskySession();
   if (channel) {
     await db.update(channels).set({
-      accessToken: session.accessJwt,
-      refreshToken: session.refreshJwt,
+      accessToken: encryptSecret(session.accessJwt),
+      refreshToken: encryptSecret(session.refreshJwt),
       platformUserId: session.did,
       tokenExpiresAt: new Date(Date.now() + SESSION_TTL_MS),
     }).where(eq(channels.id, channelId));
